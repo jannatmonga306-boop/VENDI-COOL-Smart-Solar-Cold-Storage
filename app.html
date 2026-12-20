@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VENDI-COOL Mobile Control App</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- PubNub Real-time Cloud SDK -->
+<script src="https://cdn.pubnub.com/sdk/javascript/pubnub.4.29.9.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #0f172a; color: #0f172a; margin: 0; padding: 0; }
+  .iphone-frame {
+    width: 390px; height: 844px; background-color: #f8fafc; border-radius: 48px;
+    border: 12px solid #1e293b; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+    position: relative; overflow: hidden; display: flex; flex-direction: column; margin: 20px auto;
+  }
+  .dynamic-island {
+    width: 120px; height: 30px; background-color: #000; border-radius: 20px;
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none;
+  }
+  .app-header {
+    padding-top: 48px; padding-bottom: 12px; padding-left: 20px; padding-right: 20px;
+    background-color: #ffffff; border-bottom: 1px solid #e2e8f0; display: flex;
+    justify-content: space-between; align-items: center; z-index: 50;
+  }
+  .app-content { flex: 1; overflow-y: auto; padding: 16px 20px 80px 20px; }
+  input[type="range"].app-slider {
+    -webkit-appearance: auto; accent-color: #0284c7; width: 100%; height: 10px;
+    border-radius: 5px; background: #cbd5e1; cursor: pointer; display: block; margin-top: 8px;
+  }
+  @keyframes lowBattPulse { 50% { opacity: 0.5; } }
+  .low-batt-alert { animation: lowBattPulse 1s infinite; }
+</style>
+</head>
+<body>
+
+<div class="iphone-frame">
+  <!-- Dynamic Island Notch -->
+  <div class="dynamic-island"></div>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div>
+      <h1 class="font-extrabold text-lg text-slate-900 tracking-tight">VENDI-COOL</h1>
+      <p class="text-[10px] font-semibold text-sky-600 tracking-wide uppercase" id="syncStatus">CLOUD CONNECTED</p>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span class="text-xs bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-300" id="battBadge">⚡ 80%</span>
+      <select id="langSelect" class="bg-slate-100 text-xs font-bold px-1.5 py-1 rounded-lg border border-slate-300 text-slate-700">
+        <option value="EN">EN</option>
+        <option value="HI">हिन्दी</option>
+        <option value="PA">ਪੰਜਾਬੀ</option>
+        <option value="MR">मराठी</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- App Body -->
+  <div class="app-content space-y-4">
+    
+    <!-- LOW BATTERY BANNER NOTIFICATION -->
+    <div id="appLowBatteryBanner" class="hidden bg-red-600 text-white p-3.5 rounded-3xl shadow-lg border border-red-400 low-batt-alert space-y-1">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">⚠️</span>
+        <h3 class="font-black text-xs uppercase tracking-wide">Critical Battery Alert (&lt;15%)</h3>
+      </div>
+      <p class="text-[11px] leading-snug text-red-100">Battery is running low! Turn on <strong>AC Backup</strong> immediately or connect solar power to maintain cold storage operations.</p>
+    </div>
+
+    <!-- HOME SCREEN -->
+    <div id="screen-home" class="space-y-4">
+      
+      <!-- Personalized Greeting -->
+      <div class="bg-gradient-to-r from-sky-600 to-emerald-600 rounded-3xl p-4 text-white shadow-sm flex justify-between items-center">
+        <div>
+          <p class="text-[11px] text-sky-100 font-semibold" id="t-welcome">Welcome back,</p>
+          <h2 class="text-base font-extrabold" id="userNameDisplay">Gurpreet Singh</h2>
+        </div>
+        <span class="text-2xl bg-white/20 p-2 rounded-2xl">🚜</span>
+      </div>
+
+      <!-- Live GPS Location Widget -->
+      <div class="bg-sky-50 rounded-3xl p-4 border border-sky-200 shadow-sm flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">📍</span>
+          <div>
+            <span class="text-[10px] font-bold text-sky-700 uppercase tracking-wider" id="t-gpsTitle">Live VendiCool Location</span>
+            <h3 class="text-xs font-extrabold text-slate-900" id="liveLocationText">Detecting GPS coordinates...</h3>
+          </div>
+        </div>
+        <button onclick="fetchLiveLocation()" class="text-[10px] bg-sky-600 text-white px-2.5 py-1.5 rounded-xl font-bold shadow hover:bg-sky-700">Refresh</button>
+      </div>
+
+      <!-- Temperature Control Card -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider" id="t-chamber">Storage Chamber</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        </div>
+        
+        <div class="flex justify-between items-baseline">
+          <div>
+            <span class="text-4xl font-black text-slate-900" id="liveTemp">18.0°C</span>
+            <p class="text-xs text-slate-500 mt-0.5" id="t-current">Current Storage Temp</p>
+          </div>
+          <div class="text-right">
+            <span class="text-2xl font-bold text-sky-600" id="targetTempText">10°C</span>
+            <p class="text-xs text-slate-500 mt-0.5" id="t-target">Target Temp</p>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100">
+          <div class="flex justify-between items-center mb-1">
+            <label class="text-xs font-bold text-slate-700" id="t-setTarget">Set Target Temp</label>
+            <span id="targetValLabel" class="text-sky-600 font-extrabold text-sm">10°C</span>
+          </div>
+          <input type="range" min="5" max="18" step="1" value="10" class="app-slider" id="appTargetSlider">
+        </div>
+      </div>
+
+      <!-- Vegetable Storage Temperature Guide -->
+      <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+          <h3 class="text-xs font-extrabold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+            <span>🥗</span> Produce Storage Guide
+          </h3>
+          <span class="text-[10px] font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-full">100L Storage</span>
+        </div>
+        
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="text-base">🍅</span>
+              <div>
+                <strong class="block font-bold text-slate-800 text-[11px]">Tomatoes</strong>
+                <span class="text-[9px] text-slate-500">Ripe Produce</span>
+              </div>
+            </div>
+            <span class="font-extrabold text-sky-700 bg-white px-1.5 py-0.5 rounded-md border border-slate-200">10-12°C</span>
+          </div>
+
+          <div class="p-2.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="text-base">🥬</span>
+              <div>
+                <strong class="block font-bold text-slate-800 text-[11px]">Leafy Greens</strong>
+                <span class="text-[9px] text-slate-500">Spinach / Mint</span>
+              </div>
+            </div>
+            <span class="font-extrabold text-sky-700 bg-white px-1.5 py-0.5 rounded-md border border-slate-200">5-7°C</span>
+          </div>
+
+          <div class="p-2.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="text-base">🥕</span>
+              <div>
+                <strong class="block font-bold text-slate-800 text-[11px]">Carrots & Radish</strong>
+                <span class="text-[9px] text-slate-500">Root Veggies</span>
+              </div>
+            </div>
+            <span class="font-extrabold text-sky-700 bg-white px-1.5 py-0.5 rounded-md border border-slate-200">5-8°C</span>
+          </div>
+
+          <div class="p-2.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="text-base">🥔</span>
+              <div>
+                <strong class="block font-bold text-slate-800 text-[11px]">Potatoes & Onions</strong>
+                <span class="text-[9px] text-slate-500">Cool Dry Storage</span>
+              </div>
+            </div>
+            <span class="font-extrabold text-sky-700 bg-white px-1.5 py-0.5 rounded-md border border-slate-200">12-15°C</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Toggles -->
+      <div class="grid grid-cols-3 gap-2">
+        <button id="toggleCooling" class="bg-sky-50 border border-sky-200 text-sky-900 p-3 rounded-2xl flex flex-col items-center gap-1 text-center active:bg-sky-100">
+          <span class="text-lg">❄️</span>
+          <span class="text-[11px] font-bold" id="t-cooling">Cooling</span>
+          <span class="text-[9px] text-sky-600 font-semibold uppercase" id="coolingStatus">Active</span>
+        </button>
+
+        <button id="togglePhone" class="bg-slate-50 border border-slate-200 text-slate-800 p-3 rounded-2xl flex flex-col items-center gap-1 text-center active:bg-slate-100">
+          <span class="text-lg">📱</span>
+          <span class="text-[11px] font-bold" id="t-usb">Charging</span>
+          <span class="text-[9px] text-slate-500 font-semibold uppercase" id="phoneStatus">Ready</span>
+        </button>
+
+        <button id="toggleAC" class="bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-2xl flex flex-col items-center gap-1 text-center active:bg-amber-100">
+          <span class="text-lg">🔌</span>
+          <span class="text-[11px] font-bold" id="t-ac">AC Backup</span>
+          <span class="text-[9px] text-amber-600 font-semibold uppercase" id="acStatusApp">OFF</span>
+        </button>
+      </div>
+
+      <!-- Weather Mode Remote Controls -->
+      <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2">
+        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block" id="t-weather">Simulate Weather Mode</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="modeSun" class="py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs flex flex-col items-center active:scale-95">
+            <span>☀️</span><span id="t-sun">Sun</span>
+          </button>
+          <button id="modeCloud" class="py-2 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs flex flex-col items-center active:scale-95">
+            <span>☁️</span><span id="t-clouds">Clouds</span>
+          </button>
+          <button id="modeNight" class="py-2 rounded-xl bg-indigo-100 border border-indigo-300 text-indigo-900 font-bold text-xs flex flex-col items-center active:scale-95">
+            <span>🌙</span><span id="t-night">Night</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- POWER SCREEN -->
+    <div id="screen-power" class="space-y-4 hidden">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-slate-900" id="t-powerTitle">Battery & Voltage Status</h2>
+        <div class="flex justify-between items-center">
+          <div>
+            <span class="text-xs text-slate-400 block" id="t-batteryRem">Battery Remaining</span>
+            <span class="text-3xl font-black text-emerald-600" id="battPercentText">80%</span>
+          </div>
+          <div class="text-right">
+            <span class="text-xs text-slate-400 block" id="t-sysVolt">System Voltage</span>
+            <span class="text-lg font-bold text-slate-800">12.4 V</span>
+          </div>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+          <div id="battBar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 80%;"></div>
+        </div>
+        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+          <div><span class="text-slate-400" id="t-solPow">Solar Power:</span> <strong id="solarWattText" class="text-amber-600 font-bold">0 W</strong></div>
+          <div><span class="text-slate-400" id="t-acBack">AC Backup:</span> <strong id="acStatusText" class="text-slate-800 font-bold">OFF</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GUIDE SCREEN -->
+    <div id="screen-guide" class="space-y-4 hidden">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
+        <h2 class="text-base font-extrabold text-slate-900" id="t-guideTitle">📖 How to Use VENDI-COOL</h2>
+        <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
+          <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+            <strong class="text-slate-900 block font-bold text-xs" id="t-step1">1. Powering ON</strong>
+            <span id="t-step1Desc">Press the green START button on prototype to start battery cooling.</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+            <strong class="text-slate-900 block font-bold text-xs" id="t-step2">2. Setting Temperature</strong>
+            <span id="t-step2Desc">Use slider to set target cold storage levels (5°C to 18°C).</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+            <strong class="text-slate-900 block font-bold text-xs" id="t-step3">3. Solar Charging</strong>
+            <span id="t-step3Desc">In daylight, select SUN mode to generate ~40W solar energy.</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+            <strong class="text-slate-900 block font-bold text-xs" id="t-step4">4. Low Battery & AC Backup</strong>
+            <span id="t-step4Desc">Tap AC Backup in app to activate prototype grid power immediately.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WARRANTY SCREEN -->
+    <div id="screen-warranty" class="space-y-4 hidden">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
+        <h2 class="text-base font-extrabold text-slate-900" id="t-warrantyTitle">🛡️ Warranty & Guidelines</h2>
+        <div class="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-xs text-emerald-900 space-y-1">
+          <strong class="font-bold block" id="t-warrPeriod">Official Warranty: 2 Years Complete Coverage</strong>
+          <p class="text-[11px]" id="t-warrDetails">Includes repair & replacement of Peltier modules, sensors, ESP32 controller.</p>
+        </div>
+        <div class="space-y-2 text-xs text-slate-600">
+          <h3 class="font-bold text-slate-900 text-xs" id="t-guidelinesHead">Operating Guidelines:</h3>
+          <ul class="list-disc pl-4 space-y-1">
+            <li id="t-g1">Clean solar panels weekly with water.</li>
+            <li id="t-g2">Do not exceed maximum 100L load capacity.</li>
+            <li id="t-g3">Keep unit vents unobstructed.</li>
+            <li id="t-g4">Avoid battery discharge below 10%.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFILE SCREEN -->
+    <div id="screen-profile" class="space-y-4 hidden">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-full bg-sky-100 border border-sky-300 flex items-center justify-center text-xl font-bold text-sky-800">👤</div>
+          <div>
+            <h2 class="font-extrabold text-slate-900 text-base">Gurpreet Singh</h2>
+            <p class="text-xs text-slate-500">Fatehabad Produce Cart</p>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-100 space-y-3 text-xs">
+          <div>
+            <label class="text-slate-400 block font-semibold mb-1" id="t-unitID">VendiCool Unit ID</label>
+            <input type="text" value="VC-2026-SIH01" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono font-bold" readonly>
+          </div>
+          <div>
+            <label class="text-slate-400 block font-semibold mb-1" id="t-phoneNum">Registered Mobile</label>
+            <input type="text" value="+91 98765 43210" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-bold" readonly>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="absolute bottom-0 left-0 right-0 h-16 bg-white border-t border-slate-200 grid grid-cols-5 items-center px-2 z-40">
+    <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center justify-center text-sky-600 font-bold text-[10px]">
+      <span class="text-base">🏠</span><span id="tn-home">Home</span>
+    </button>
+    <button onclick="switchTab('power')" id="nav-power" class="flex flex-col items-center justify-center text-slate-400 font-semibold text-[10px]">
+      <span class="text-base">⚡</span><span id="tn-power">Power</span>
+    </button>
+    <button onclick="switchTab('guide')" id="nav-guide" class="flex flex-col items-center justify-center text-slate-400 font-semibold text-[10px]">
+      <span class="text-base">📖</span><span id="tn-guide">Guide</span>
+    </button>
+    <button onclick="switchTab('warranty')" id="nav-warranty" class="flex flex-col items-center justify-center text-slate-400 font-semibold text-[10px]">
+      <span class="text-base">🛡️</span><span id="tn-warranty">Warranty</span>
+    </button>
+    <button onclick="switchTab('profile')" id="nav-profile" class="flex flex-col items-center justify-center text-slate-400 font-semibold text-[10px]">
+      <span class="text-base">👤</span><span id="tn-profile">Profile</span>
+    </button>
+  </nav>
+
+</div>
+
+<script>
+/* TRANSLATION DATA */
+const dict = {
+  EN: {
+    welcome: "Welcome back,", gpsTitle: "Live VendiCool Location",
+    chamber:"Storage Chamber", current:"Current Storage Temp", target:"Target Temp", setTarget:"Set Target Temp",
+    cooling:"Cooling", usb:"Charging", ac:"AC Backup", weather:"Simulate Weather Mode", sun:"Sun", clouds:"Clouds", night:"Night",
+    powerTitle:"Battery & Voltage Status", batteryRem:"Battery Remaining", sysVolt:"System Voltage", solPow:"Solar Power:", acBack:"AC Backup:",
+    guideTitle:"📖 How to Use VENDI-COOL", step1:"1. Powering ON", step1Desc:"Press the green START button on prototype to start battery cooling.",
+    step2:"2. Setting Temperature", step2Desc:"Use slider to set target cold storage levels (5°C to 18°C).",
+    step3:"3. Solar Charging", step3Desc:"In daylight, select SUN mode to generate ~40W solar energy.",
+    step4:"4. Low Battery & AC Backup", step4Desc:"Tap AC Backup in app to activate prototype grid power immediately.",
+    warrantyTitle:"🛡️ Warranty & Guidelines", warrPeriod:"Official Warranty: 2 Years Complete Coverage",
+    warrDetails:"Includes repair & replacement of Peltier modules, sensors, ESP32 controller.",
+    guidelinesHead:"Operating Guidelines:", g1:"Clean solar panels weekly with water.", g2:"Do not exceed maximum 100L load capacity.", g3:"Keep unit vents unobstructed.", g4:"Avoid battery discharge below 10%.",
+    unitID:"VendiCool Unit ID", phoneNum:"Registered Mobile",
+    tnHome:"Home", tnPower:"Power", tnGuide:"Guide", tnWarranty:"Warranty", tnProfile:"Profile"
+  },
+  HI: {
+    welcome: "वापस स्वागत है,", gpsTitle: "लाइव वेंडिकूल स्थान",
+    chamber:"कोल्ड स्टोरेज चैंबर", current:"वर्तमान तापमान", target:"लक्ष्य तापमान", setTarget:"लक्ष्य सेट करें",
+    cooling:"कूलिंग", usb:"चार्जिंग", ac:"एसी बैकअप", weather:"मौसम सिमुलेशन", sun:"धूप", clouds:"बादल", night:"रात",
+    powerTitle:"बैटरी और वोल्टेज स्थिति", batteryRem:"शेष बैटरी प्रतिशत", sysVolt:"सिस्टम वोल्टेज", solPow:"सोलर पावर:", acBack:"एसी बैकअप:",
+    guideTitle:"📖 उपयोग कैसे करें", step1:"1. पावर ऑन करें", step1Desc:"स्टार्ट बटन दबाकर बैटरी कूलिंग शुरू करें।",
+    step2:"2. तापमान सेट करें", step2Desc:"स्लाइडर से target तापमान (5°C से 18°C) चुनें।",
+    step3:"3. सोलर चार्जिंग", step3Desc:"धूप में SUN मोड से 40W सोलर चार्जिंग चालू करें।",
+    step4:"4. कम बैटरी और एसी बैकअप", step4Desc:"ऐप में एसी बैकअप बटन दबाकर तुरंत चालू करें।",
+    warrantyTitle:"🛡️ वारंटी और दिशानिर्देश", warrPeriod:"आधिकारिक वारंटी: 2 साल की संपूर्ण कवरेज",
+    warrDetails:"पेल्टियर मॉड्यूल, सेंसर और कंट्रोलर की मरम्मत शामिल है।",
+    guidelinesHead:"संचालन दिशानिर्देश:", g1:"सोलर पैनल को weekly पानी से साफ करें।", g2:"100 लीटर क्षमता से अधिक न भरें।", g3:"वेंटीलेशन को खुला रखें।", g4:"बैटरी को 10% से नीचे न जाने दें।",
+    unitID:"वेंडीकूल यूनिट आईडी", phoneNum:"पंजीकृत मोबाइल",
+    tnHome:"होम", tnPower:"पावर", tnGuide:"गाइड", tnWarranty:"वारंटी", tnProfile:"प्रोफ़ाइल"
+  },
+  PA: {
+    welcome: "ਜੀ ਆਇਆਂ ਨੂੰ,", gpsTitle: "ਲਾਈਵ ਵੈਂਡੀਕੂਲ ਲੋਕੇਸ਼ਨ",
+    chamber:"ਸਟੋਰੇਜ ਚੈਂਬਰ", current:"ਮੌਜੂਦਾ ਤਾਪਮਾਨ", target:"ਟੀਚਾ ਤਾਪਮਾਨ", setTarget:"ਟੀਚਾ ਸੈੱਟ ਕਰੋ",
+    cooling:"ਕੂਲਿੰਗ", usb:"ਚਾਰਜਿੰਗ", ac:"ਏ.ਸੀ ਬੈਕਅੱਪ", weather:"ਮੌਸਮ ਮੋਡ", sun:"ਧੁੱਪ", clouds:"ਬੱਦਲ", night:"ਰਾਤ",
+    powerTitle:"ਬੈਟਰੀ ਸਥਿਤੀ", batteryRem:"ਬਾਕੀ ਬੈਟਰੀ", sysVolt:"ਸਿਸਟਮ ਵੋਲਟੇਜ", solPow:"ਸੋਲਰ ਪਾਵਰ:", acBack:"ਏ.ਸੀ ਬੈਕਅੱਪ:",
+    guideTitle:"📖 ਵਰਤੋਂ ਕਰਨ ਦਾ ਤਰੀਕਾ", step1:"1. ਚਾਲੂ ਕਰੋ", step1Desc:"ਸਟਾਰਟ ਬਟਨ ਦਬਾ ਕੇ ਕੂਲਿੰਗ ਸ਼ੁਰੂ ਕਰੋ।",
+    step2:"2. ਤਾਪਮਾਨ ਸੈੱਟ ਕਰੋ", step2Desc:"ਸਲਾਈਡਰ ਨਾਲ 5°C ਤੋਂ 18°C ਤਾਪਮਾਨ ਚੁਣੋ।",
+    step3:"3. ਸੋਲਰ ਚਾਰਜਿੰਗ", step3Desc:"ਧੁੱਪ ਵਿੱਚ SUN ਮੋਡ ਚੁਣੋ।",
+    step4:"4. ਘੱਟ ਬੈਟਰੀ", step4Desc:"ਐਪ ਵਿੱਚ AC Backup ਦਬਾ ਕੇ ਗ੍ਰਿਡ ਪਾਵਰ ਚਾਲੂ ਕਰੋ।",
+    warrantyTitle:"🛡️ ਵਾਰੰਟੀ ਅਤੇ ਹਦਾਇਤਾਂ", warrPeriod:"ਰਸਮੀ ਵਾਰੰਟੀ: 2 ਸਾਲ ਪੂਰੀ ਕਵਰੇਜ",
+    warrDetails:"ਪੈਲਟੀਅਰ ਅਤੇ ਸੈਂਸਰਾਂ ਦੀ ਮੁਰੰਮਤ ਸ਼ਾਮਲ ਹੈ।",
+    guidelinesHead:"ਹਦਾਇਤਾਂ:", g1:"ਸੋਲਰ ਪੈਨਲ ਹਫਤੇ ਵਿੱਚ ਸਾਫ ਕਰੋ।", g2:"100 ਲੀਟਰ ਤੋਂ ਵੱਧ ਨਾ ਭਰੋ।", g3:"ਹਵਾ ਦਾ ਰਸਤਾ ਖੁੱਲ੍ਹਾ ਰੱਖੋ।", g4:"ਬੈਟਰੀ 10% ਤੋਂ ਹੇਠਾਂ ਨਾ ਜਾਣ ਦਿਓ।",
+    unitID:"ਯੂਨਿਟ ਆਈ.ਡੀ", phoneNum:"ਮੋਬਾਈਲ ਨੰਬਰ",
+    tnHome:"ਹੋਮ", tnPower:"ਪਾਵਰ", tnGuide:"ਗਾਈਡ", tnWarranty:"ਵਾਰੰਟੀ", tnProfile:"ਪ੍ਰੋਫਾਈਲ"
+  },
+  MR: {
+    welcome: "स्वागत आहे,", gpsTitle: "लाइव्ह वेंडिकूल ठिकाण",
+    chamber:"कोल्ड स्टोरेज चेंबर", current:"सध्याचे तापमान", target:"लक्ष्य तापमान", setTarget:"तापमान सेट करा",
+    cooling:"कूलिंग", usb:"चार्जिंग", ac:"एसी बॅकअप", weather:"हवामान मोड", sun:"ऊन", clouds:"ढग", night:"रात्र",
+    powerTitle:"बॅटरी स्थिती", batteryRem:"शिल्लक बॅटरी", sysVolt:"सिस्टम व्होल्टेज", solPow:"सोलर पॉवर:", acBack:"एसी बॅकअप:",
+    guideTitle:"📖 वापर कसा करावा", step1:"1. चालू करा", step1Desc:"स्टार्ट बटण दाबून कूलिंग सुरू करा.",
+    step2:"2. तापमान सेट करा", step2Desc:"स्लायडरने तापमान 5°C ते 18°C निवडा.",
+    step3:"3. सोलर चार्जिंग", step3Desc:"उन्हात SUN मोड निवडून चार्ज करा.",
+    step4:"4. कमी बॅटरी", step4Desc:"अॅपमधून एसी बॅकअप बटण दाबून चालू करा.",
+    warrantyTitle:"🛡️ वॉरंटी आणि मार्गदर्शक", warrPeriod:"अधिकृत वॉरंटी: 2 वर्षे संपूर्ण कव्हरेज",
+    warrDetails:"पेल्टियर आणि सेन्सर्सची दुरुस्ती समाविष्ट आहे.",
+    guidelinesHead:"मार्गदर्शक तत्त्वे:", g1:"सोलर पॅनेल दरमहा पाण्याने स्वच्छ करा.", g2:"100 लिटर क्षमतेपेक्षा जास्त भरू नका.", g3:"व्हेंटिलेशन उघडे ठेवा.", g4:"बॅटरी 10% खाली जाऊ देऊ नका.",
+    unitID:"युनिट आयडी", phoneNum:"मोबाईल नंबर",
+    tnHome:"होम", tnPower:"पॉवर", tnGuide:"मार्गदर्शक", tnWarranty:"वॉरंटी", tnProfile:"प्रोफाईल"
+  }
+};
+
+let currentLang = 'EN';
+document.getElementById('langSelect').onchange = (e) => {
+  currentLang = e.target.value;
+  applyLanguage();
+};
+
+function applyLanguage() {
+  const t = dict[currentLang];
+  document.getElementById('t-welcome').textContent = t.welcome;
+  document.getElementById('t-gpsTitle').textContent = t.gpsTitle;
+  document.getElementById('t-chamber').textContent = t.chamber;
+  document.getElementById('t-current').textContent = t.current;
+  document.getElementById('t-target').textContent = t.target;
+  document.getElementById('t-setTarget').textContent = t.setTarget;
+  document.getElementById('t-cooling').textContent = t.cooling;
+  document.getElementById('t-usb').textContent = t.usb;
+  document.getElementById('t-ac').textContent = t.ac;
+  document.getElementById('t-weather').textContent = t.weather;
+  document.getElementById('t-sun').textContent = t.sun;
+  document.getElementById('t-clouds').textContent = t.clouds;
+  document.getElementById('t-night').textContent = t.night;
+  document.getElementById('t-powerTitle').textContent = t.powerTitle;
+  document.getElementById('t-batteryRem').textContent = t.batteryRem;
+  document.getElementById('t-sysVolt').textContent = t.sysVolt;
+  document.getElementById('t-solPow').textContent = t.solPow;
+  document.getElementById('t-acBack').textContent = t.acBack;
+  document.getElementById('t-guideTitle').textContent = t.guideTitle;
+  document.getElementById('t-step1').textContent = t.step1;
+  document.getElementById('t-step1Desc').textContent = t.step1Desc;
+  document.getElementById('t-step2').textContent = t.step2;
+  document.getElementById('t-step2Desc').textContent = t.step2Desc;
+  document.getElementById('t-step3').textContent = t.step3;
+  document.getElementById('t-step3Desc').textContent = t.step3Desc;
+  document.getElementById('t-step4').textContent = t.step4;
+  document.getElementById('t-step4Desc').textContent = t.step4Desc;
+  document.getElementById('t-warrantyTitle').textContent = t.warrantyTitle;
+  document.getElementById('t-warrPeriod').textContent = t.warrPeriod;
+  document.getElementById('t-warrDetails').textContent = t.warrDetails;
+  document.getElementById('t-guidelinesHead').textContent = t.guidelinesHead;
+  document.getElementById('t-g1').textContent = t.g1;
+  document.getElementById('t-g2').textContent = t.g2;
+  document.getElementById('t-g3').textContent = t.g3;
+  document.getElementById('t-g4').textContent = t.g4;
+  document.getElementById('t-unitID').textContent = t.unitID;
+  document.getElementById('t-phoneNum').textContent = t.phoneNum;
+  document.getElementById('tn-home').textContent = t.tnHome;
+  document.getElementById('tn-power').textContent = t.tnPower;
+  document.getElementById('tn-guide').textContent = t.tnGuide;
+  document.getElementById('tn-warranty').textContent = t.tnWarranty;
+  document.getElementById('tn-profile').textContent = t.tnProfile;
+}
+
+/* LIVE GPS LOCATION DETECTOR */
+function fetchLiveLocation() {
+  const locText = document.getElementById('liveLocationText');
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude.toFixed(2);
+        const lon = position.coords.longitude.toFixed(2);
+        locText.textContent = `Lat: ${lat}, Lon: ${lon} (Sahibzada Ajit Singh Nagar)`;
+      },
+      (error) => {
+        locText.textContent = "Sahibzada Ajit Singh Nagar, Punjab, India";
+      },
+      { timeout: 10000 }
+    );
+  } else {
+    locText.textContent = "Sahibzada Ajit Singh Nagar, Punjab, India";
+  }
+}
+fetchLiveLocation();
+
+/* CLOUD SYNC ENGINE (PUBNUB MULTI-LAPTOP) */
+const pubnub = new PubNub({
+  publishKey: 'demo',
+  subscribeKey: 'demo',
+  uuid: 'app-client-' + Math.random().toString(36).substring(2, 9)
+});
+
+const CHANNEL_NAME = 'vendicool_cloud_sync_sih_2026';
+
+pubnub.subscribe({ channels: [CHANNEL_NAME] });
+pubnub.addListener({
+  message: function(event) {
+    handleSyncMessage(event.message);
+  }
+});
+
+let appState = {
+  coolingOn: true, phoneCharging: false, acOn: false, targetTemperature: 10,
+  solarOn: false, cloudMode: false, nightMode: false
+};
+
+function broadcastAppState() {
+  const payload = { sender: 'app', timestamp: Date.now(), state: appState };
+  pubnub.publish({ channel: CHANNEL_NAME, message: payload }, function(status, response) {});
+}
+
+function handleSyncMessage(msg) {
+  if(!msg || msg.sender === 'app' || !msg.state) return;
+  const s = msg.state;
+  if(typeof s.temperature === 'number') document.getElementById('liveTemp').textContent = s.temperature.toFixed(1) + '°C';
+  if(typeof s.battery === 'number') {
+    const battVal = Math.round(s.battery);
+    document.getElementById('battBadge').textContent = `⚡ ${battVal}%`;
+    document.getElementById('battPercentText').textContent = `${battVal}%`;
+    document.getElementById('battBar').style.width = `${battVal}%`;
+    document.getElementById('battBar').className = battVal <= 15 ? "bg-red-500 h-full transition-all duration-300" : "bg-emerald-500 h-full transition-all duration-300";
+    
+    // Low battery alert banner trigger (<15%)
+    const lowBattBanner = document.getElementById('appLowBatteryBanner');
+    if (battVal <= 15) {
+      lowBattBanner.classList.remove('hidden');
+    } else {
+      lowBattBanner.classList.add('hidden');
+    }
+  }
+  if(typeof s.solarPower === 'number') document.getElementById('solarWattText').textContent = s.solarPower + ' W';
+  
+  if(typeof s.acOn === 'boolean') {
+    appState.acOn = s.acOn;
+    document.getElementById('acStatusText').textContent = s.acOn ? 'ON' : 'OFF';
+    document.getElementById('acStatusApp').textContent = s.acOn ? 'ACTIVE' : 'OFF';
+    const acBtn = document.getElementById('toggleAC');
+    acBtn.className = s.acOn 
+      ? "bg-amber-500 text-slate-950 border border-amber-600 p-3 rounded-2xl flex flex-col items-center gap-1 text-center font-bold shadow-md" 
+      : "bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-2xl flex flex-col items-center gap-1 text-center";
+  }
+  
+  if(typeof s.targetTemperature === 'number') {
+    appState.targetTemperature = s.targetTemperature;
+    document.getElementById('appTargetSlider').value = s.targetTemperature;
+    document.getElementById('targetValLabel').textContent = s.targetTemperature + '°C';
+    document.getElementById('targetTempText').textContent = s.targetTemperature + '°C';
+  }
+  if(typeof s.coolingOn === 'boolean') {
+    appState.coolingOn = s.coolingOn;
+    document.getElementById('coolingStatus').textContent = s.coolingOn ? 'ACTIVE' : 'STANDBY';
+  }
+  if(typeof s.phoneCharging === 'boolean') {
+    appState.phoneCharging = s.phoneCharging;
+    document.getElementById('phoneStatus').textContent = s.phoneCharging ? 'CHARGING' : 'READY';
+  }
+}
+
+/* APP CONTROL EVENT LISTENERS */
+const slider = document.getElementById('appTargetSlider');
+function updateSliderVal(val) {
+  appState.targetTemperature = Number(val);
+  document.getElementById('targetValLabel').textContent = appState.targetTemperature + '°C';
+  document.getElementById('targetTempText').textContent = appState.targetTemperature + '°C';
+  broadcastAppState();
+}
+slider.addEventListener('input', (e) => updateSliderVal(e.target.value));
+slider.addEventListener('change', (e) => updateSliderVal(e.target.value));
+
+document.getElementById('toggleCooling').onclick = () => {
+  appState.coolingOn = !appState.coolingOn;
+  document.getElementById('coolingStatus').textContent = appState.coolingOn ? 'ACTIVE' : 'STANDBY';
+  broadcastAppState();
+};
+
+document.getElementById('togglePhone').onclick = () => {
+  appState.phoneCharging = !appState.phoneCharging;
+  document.getElementById('phoneStatus').textContent = appState.phoneCharging ? 'CHARGING' : 'READY';
+  broadcastAppState();
+};
+
+document.getElementById('toggleAC').onclick = () => {
+  appState.acOn = !appState.acOn;
+  document.getElementById('acStatusApp').textContent = appState.acOn ? 'ACTIVE' : 'OFF';
+  document.getElementById('toggleAC').className = appState.acOn 
+    ? "bg-amber-500 text-slate-950 border border-amber-600 p-3 rounded-2xl flex flex-col items-center gap-1 text-center font-bold shadow-md" 
+    : "bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-2xl flex flex-col items-center gap-1 text-center";
+  broadcastAppState();
+};
+
+document.getElementById('modeSun').onclick = () => { appState.solarOn = true; appState.cloudMode = false; appState.nightMode = false; broadcastAppState(); };
+document.getElementById('modeCloud').onclick = () => { appState.solarOn = false; appState.cloudMode = true; appState.nightMode = false; broadcastAppState(); };
+document.getElementById('modeNight').onclick = () => { appState.solarOn = false; appState.cloudMode = false; appState.nightMode = true; broadcastAppState(); };
+
+function switchTab(tabId) {
+  ['home', 'power', 'guide', 'warranty', 'profile'].forEach(id => {
+    document.getElementById(`screen-${id}`).classList.add('hidden');
+    const navBtn = document.getElementById(`nav-${id}`);
+    navBtn.className = id === tabId ? "flex flex-col items-center justify-center text-sky-600 font-bold text-[10px]" : "flex flex-col items-center justify-center text-slate-400 font-semibold text-[10px]";
+  });
+  document.getElementById(`screen-${tabId}`).classList.remove('hidden');
+}
+</script>
+</body>
+</html>

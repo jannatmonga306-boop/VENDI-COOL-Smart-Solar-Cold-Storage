@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VENDI-COOL — SIH 2026 Digital Twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#081512;
+    --bg-1:#0d211b;
+    --panel:#0f2a22cc;
+    --panel-solid:#122e25;
+    --border:#25493c;
+    --leaf:#4CA771;
+    --leaf-soft:#8fd6ab;
+    --solar:#F2B134;
+    --cool:#57C7D6;
+    --warn:#E2574C;
+    --text:#EAF3EC;
+    --text-dim:#9FC2AE;
+    --text-faint:#6f9384;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;width:100%;height:100%;overflow:hidden;
+    background:var(--bg-0);
+    font-family:'Inter',sans-serif;
+    color:var(--text);
+  }
+  h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  #three-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;}
+
+  /* ---------- Top bar ---------- */
+  #topbar{
+    position:absolute;top:0;left:0;right:0;z-index:20;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 22px;pointer-events:none;
+  }
+  #brand{display:flex;align-items:center;gap:10px;pointer-events:auto;}
+  #brand .mark{
+    width:34px;height:34px;border-radius:9px;
+    background:linear-gradient(135deg,var(--leaf),#2f6b4a);
+    display:flex;align-items:center;justify-content:center;font-size:18px;
+    box-shadow:0 4px 14px rgba(76,167,113,0.35);
+  }
+  #brand .name{font-size:18px;font-weight:700;letter-spacing:0.2px;}
+  #brand .tag{font-size:11px;color:var(--text-dim);margin-top:-2px;}
+  #sih-badge{
+    pointer-events:auto;
+    background:var(--panel);backdrop-filter:blur(10px);
+    border:1px solid var(--border);border-radius:999px;
+    padding:7px 14px;font-size:12px;color:var(--leaf-soft);
+    letter-spacing:0.3px;
+  }
+
+  /* ---------- Presentation banner ---------- */
+  #presTitle{
+    position:absolute;top:70px;left:50%;transform:translateX(-50%);
+    z-index:19;text-align:center;pointer-events:none;
+    display:none;
+  }
+  body.presentation #presTitle{display:block;}
+  #presTitle h1{font-size:30px;margin:0;color:var(--text);}
+  #presTitle p{margin:4px 0 0;font-size:13px;color:var(--text-dim);}
+
+  /* ---------- Side panels ---------- */
+  .panel{
+    position:absolute;z-index:20;
+    background:var(--panel);backdrop-filter:blur(12px);
+    border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:0 12px 30px rgba(0,0,0,0.35);
+  }
+  #dashboard{
+    top:70px;left:18px;width:266px;
+    padding:16px 16px 14px;
+    max-height:calc(100vh - 100px);
+    overflow-y:auto;
+  }
+  #dashboard::-webkit-scrollbar{width:5px;}
+  #dashboard::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+
+  .panel h2{
+    font-size:12px;text-transform:none;letter-spacing:0.4px;
+    color:var(--leaf-soft);margin:0 0 10px;font-weight:600;
+    display:flex;align-items:center;gap:6px;
+  }
+  .panel h2 .dot{width:6px;height:6px;border-radius:50%;background:var(--leaf);box-shadow:0 0 8px var(--leaf);}
+
+  .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+  .stat{
+    background:#0b1f19;border:1px solid var(--border);border-radius:10px;
+    padding:8px 10px;
+  }
+  .stat .label{font-size:10px;color:var(--text-faint);margin-bottom:3px;}
+  .stat .value{font-size:16px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+  .stat .unit{font-size:10px;color:var(--text-dim);font-weight:400;margin-left:2px;}
+  .stat.full{grid-column:1 / -1;}
+
+  .flowrow{
+    display:flex;align-items:center;justify-content:space-between;
+    font-size:11px;color:var(--text-dim);padding:5px 2px;border-bottom:1px dashed #1c3a30;
+  }
+  .flowrow:last-child{border-bottom:none;}
+  .flowrow b{color:var(--text);font-weight:600;}
+  .badge{
+    font-size:10px;padding:2px 8px;border-radius:999px;font-weight:600;
+    background:#1c3a30;color:var(--text-dim);
+  }
+  .badge.on{background:rgba(76,167,113,0.22);color:var(--leaf-soft);}
+  .badge.warn{background:rgba(226,87,76,0.2);color:#ff9d94;}
+  .badge.solar{background:rgba(242,177,52,0.18);color:var(--solar);}
+  .badge.cool{background:rgba(87,199,214,0.18);color:var(--cool);}
+
+  canvas.graph{
+    width:100%;height:64px;display:block;
+    background:#0b1f19;border:1px solid var(--border);border-radius:8px;
+    margin-top:4px;
+  }
+  .graph-label{font-size:10px;color:var(--text-faint);margin-top:10px;margin-bottom:2px;display:flex;justify-content:space-between;}
+
+  /* ---------- Controls panel ---------- */
+  #controls{
+    top:70px;right:18px;width:252px;padding:16px;
+    max-height:calc(100vh - 100px);overflow-y:auto;
+  }
+  #controls::-webkit-scrollbar{width:5px;}
+  #controls::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  .ctrl-group{margin-bottom:14px;}
+  .ctrl-group:last-child{margin-bottom:0;}
+  .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .btnrow.three{grid-template-columns:1fr 1fr 1fr;}
+  button.ctl{
+    background:#0b1f19;color:var(--text-dim);border:1px solid var(--border);
+    border-radius:8px;padding:8px 8px;font-size:11.5px;font-weight:600;
+    cursor:pointer;transition:all .15s;font-family:'Inter',sans-serif;
+  }
+  button.ctl:hover{border-color:var(--leaf);color:var(--text);}
+  button.ctl.active{background:var(--leaf);color:#08150f;border-color:var(--leaf);}
+  button.ctl.solar-active{background:var(--solar);color:#231701;border-color:var(--solar);}
+  button.ctl.full{grid-column:1/-1;}
+  button.ctl.warnbtn.active{background:var(--warn);color:#fff;border-color:var(--warn);}
+  button.ctl:disabled{opacity:0.35;cursor:not-allowed;}
+
+  .sliderlabel{display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);margin-bottom:4px;}
+  input[type=range]{
+    width:100%;accent-color:var(--leaf);height:4px;
+  }
+  .toggleline{
+    display:flex;align-items:center;justify-content:space-between;
+    font-size:12px;color:var(--text-dim);padding:6px 2px;
+  }
+  .switch{
+    width:38px;height:20px;border-radius:999px;background:#1c3a30;
+    position:relative;cursor:pointer;border:1px solid var(--border);transition:background .15s;
+    flex-shrink:0;
+  }
+  .switch.on{background:var(--leaf);}
+  .switch .knob{
+    width:14px;height:14px;border-radius:50%;background:#fff;position:absolute;
+    top:2px;left:2px;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,0.4);
+  }
+  .switch.on .knob{left:20px;}
+
+  /* ---------- Tooltip / Info drawer ---------- */
+  #tooltip{
+    position:absolute;z-index:35;pointer-events:none;
+    background:#0c1a16f0;color:var(--text);border:1px solid var(--leaf);
+    border-radius:8px;padding:7px 10px;font-size:12px;max-width:200px;
+    opacity:0;transition:opacity .12s;
+  }
+  #tooltip b{color:var(--leaf-soft);}
+
+  #infoDrawer{
+    position:absolute;z-index:30;bottom:18px;left:50%;transform:translateX(-50%) translateY(120%);
+    width:min(560px,90vw);
+    padding:16px 20px;
+    transition:transform .25s ease;
+  }
+  #infoDrawer.show{transform:translateX(-50%) translateY(0);}
+  #infoDrawer .row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;}
+  #infoDrawer h3{margin:0 0 4px;font-size:16px;color:var(--leaf-soft);}
+  #infoDrawer p{margin:0;font-size:12.5px;color:var(--text-dim);line-height:1.5;}
+  #infoDrawer .spec{margin-top:8px;font-size:11px;color:var(--text-faint);font-family:'JetBrains Mono',monospace;}
+  #infoDrawer .closeBtn{
+    background:none;border:1px solid var(--border);color:var(--text-dim);
+    border-radius:6px;width:26px;height:26px;cursor:pointer;flex-shrink:0;
+  }
+
+  /* ---------- Demo caption bar ---------- */
+  #captionBar{
+    position:absolute;left:50%;bottom:18px;transform:translateX(-50%);
+    z-index:28;width:min(680px,92vw);text-align:center;
+    padding:14px 22px;display:none;
+  }
+  #captionBar.show{display:block;}
+  #captionBar .step{font-size:10px;color:var(--leaf-soft);letter-spacing:0.5px;margin-bottom:5px;font-family:'JetBrains Mono',monospace;}
+  #captionBar .text{font-size:15px;font-weight:600;color:var(--text);}
+  #captionBar .spec{font-size:11px;color:var(--cool);margin-top:7px;font-family:'JetBrains Mono',monospace;letter-spacing:0.2px;min-height:14px;}
+  #captionBar .hint{font-size:11px;color:var(--leaf-soft);margin-top:8px;letter-spacing:0.3px;font-family:'JetBrains Mono',monospace;}
+  #captionBar .dots{display:flex;gap:5px;justify-content:center;margin-top:10px;}
+  #captionBar .dots span{width:6px;height:6px;border-radius:50%;background:#1c3a30;}
+  #captionBar .dots span.active{background:var(--leaf);}
+
+  #hint{
+    position:absolute;bottom:14px;left:18px;z-index:20;
+    font-size:11px;color:var(--text-faint);pointer-events:none;
+  }
+  body.presentation #hint,
+  body.presentation #controls .devhide{display:none;}
+
+  #loading{
+    position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:10px;
+    background:var(--bg-0);
+  }
+  #loading .spinner{
+    width:36px;height:36px;border-radius:50%;
+    border:3px solid #1c3a30;border-top-color:var(--leaf);
+    animation:spin 0.9s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loading span{font-size:13px;color:var(--text-dim);letter-spacing:0.4px;}
+
+  ::selection{background:var(--leaf);color:#08150f;}
+
+  @media (max-width: 900px){
+    #dashboard{width:220px;}
+    #controls{width:200px;}
+    #brand .tag{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div><span>Booting VENDI-COOL digital twin…</span></div>
+
+<canvas id="three-canvas"></canvas>
+
+<div id="topbar">
+  <div id="brand">
+    <div class="mark">🌱</div>
+    <div>
+      <div class="name">VENDI-COOL</div>
+      <div class="tag">Solar Smart Mini Cold Storage — Digital Twin</div>
+    </div>
+  </div>
+  <div id="sih-badge">SIH 2026 · Clean + Cold + Portable</div>
+</div>
+
+<div id="presTitle">
+  <h1>VENDI-COOL — Digital Twin</h1>
+  <p>Solar-powered cold storage for farmers · Smart India Hackathon 2026</p>
+</div>
+
+<!-- LIVE DASHBOARD -->
+<div class="panel" id="dashboard">
+  <h2><span class="dot"></span>Live Dashboard</h2>
+  <div class="statgrid">
+    <div class="stat"><div class="label">Chamber Temp</div><div class="value" id="statTemp">--<span class="unit">°C</span></div></div>
+    <div class="stat"><div class="label">Target Temp</div><div class="value" id="statTarget">--<span class="unit">°C</span></div></div>
+    <div class="stat"><div class="label">Battery</div><div class="value" id="statBattery">--<span class="unit">%</span></div></div>
+    <div class="stat"><div class="label">Solar Power</div><div class="value" id="statSolar">--<span class="unit">W</span></div></div>
+    <div class="stat"><div class="label">AC Power</div><div class="value" id="statAC">--<span class="unit">W</span></div></div>
+    <div class="stat"><div class="label">Weather</div><div class="value" id="statWeather" style="font-size:13px;">--</div></div>
+    <div class="stat full"><div class="label">Power Source</div><div class="value" id="statSource" style="font-size:14px;">--</div></div>
+  </div>
+
+  <div class="flowrow"><span>Cooling (Peltier)</span><span class="badge" id="badgeCooling">OFF</span></div>
+  <div class="flowrow"><span>Fans</span><span class="badge" id="badgeFans">OFF</span></div>
+  <div class="flowrow"><span>Door</span><span class="badge" id="badgeDoor">CLOSED</span></div>
+  <div class="flowrow"><span>USB Phone Charging</span><span class="badge" id="badgeUSB">OFF</span></div>
+  <div class="flowrow"><span>ESP32 Control Loop</span><span class="badge on" id="badgeESP">ACTIVE</span></div>
+
+  <div class="graph-label"><span>Temperature (60s)</span><span id="graphTempRange" class="mono">2–35°C</span></div>
+  <canvas class="graph" id="graphTemp"></canvas>
+  <div class="graph-label"><span>Battery & Solar (60s)</span><span class="mono">0–100%</span></div>
+  <canvas class="graph" id="graphEnergy"></canvas>
+</div>
+
+<!-- CONTROLS -->
+<div class="panel" id="controls">
+  <div class="ctrl-group devhide">
+    <h2><span class="dot"></span>View</h2>
+    <div class="btnrow">
+      <button class="ctl full" id="btnDoor" style="grid-column:1/-1;">Open Door</button>
+    </div>
+    <div class="btnrow three" style="margin-top:6px;">
+      <button class="ctl" id="btnInternal">Internal</button>
+      <button class="ctl" id="btnTransparent">X-Ray</button>
+      <button class="ctl" id="btnExploded">Exploded</button>
+    </div>
+  </div>
+
+  <div class="ctrl-group devhide">
+    <h2><span class="dot"></span>Weather</h2>
+    <div class="btnrow three">
+      <button class="ctl active" id="btnDay">☀ Day</button>
+      <button class="ctl" id="btnCloudy">☁ Cloudy</button>
+      <button class="ctl" id="btnNight">☾ Night</button>
+    </div>
+  </div>
+
+  <div class="ctrl-group devhide">
+    <h2><span class="dot"></span>Power</h2>
+    <div class="toggleline">
+      <span>Auto Power (Solar→Batt→AC)</span>
+      <div class="switch on" id="swAuto"><div class="knob"></div></div>
+    </div>
+    <div class="btnrow" style="margin-top:6px;">
+      <button class="ctl" id="btnForceSolar">Force Solar</button>
+      <button class="ctl" id="btnForceBattery">Force Battery</button>
+    </div>
+    <div class="btnrow" style="margin-top:6px;">
+      <button class="ctl full" id="btnForceAC" style="grid-column:1/-1;">Force AC Backup</button>
+    </div>
+    <div class="toggleline" style="margin-top:6px;">
+      <span>AC Backup Plugged In</span>
+      <div class="switch on" id="swAC"><div class="knob"></div></div>
+    </div>
+    <div class="toggleline">
+      <span>USB Phone Charging</span>
+      <div class="switch" id="swUSB"><div class="knob"></div></div>
+    </div>
+  </div>
+
+  <div class="ctrl-group devhide">
+    <h2><span class="dot"></span>Target Temperature</h2>
+    <div class="sliderlabel"><span>Set point</span><span class="mono" id="targetVal">10°C</span></div>
+    <input type="range" id="rangeTarget" min="2" max="20" step="1" value="10">
+  </div>
+
+  <div class="ctrl-group">
+    <h2><span class="dot"></span>Presentation</h2>
+    <div class="btnrow" style="grid-template-columns:1fr;">
+      <button class="ctl full" id="btnDemo">▶ Start Demo Mode</button>
+    </div>
+    <div class="btnrow" style="grid-template-columns:1fr;margin-top:6px;">
+      <button class="ctl full" id="btnPresentation">🎥 Presentation Mode</button>
+    </div>
+    <div class="btnrow" style="grid-template-columns:1fr;margin-top:6px;">
+      <button class="ctl full" id="btnReset">↺ Reset Simulation</button>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<div class="panel" id="infoDrawer">
+  <div class="row">
+    <div>
+      <h3 id="infoTitle">Component</h3>
+      <p id="infoText">Description</p>
+      <div class="spec" id="infoSpec"></div>
+    </div>
+    <button class="closeBtn" id="infoClose">✕</button>
+  </div>
+</div>
+
+<div class="panel" id="captionBar">
+  <div class="step" id="capStep">STEP 1 / 13</div>
+  <div class="text" id="capText">Welcome to VENDI-COOL</div>
+  <div class="spec" id="capSpec"></div>
+  <div class="hint" id="capHint">Click to continue →</div>
+  <div class="dots" id="capDots"></div>
+</div>
+
+<div id="hint">Drag to orbit · Scroll to zoom · Right-drag to pan · Click any part to learn what it does</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================================
+   VENDI-COOL DIGITAL TWIN — CONFIG
+   All specifications used by the simulator live here. Edit freely — the
+   3D model, dashboard and simulation logic all read from this object.
+   ========================================================================= */
+const CONFIG = {
+
+  box: {
+    width: 3.4, height: 2.3, depth: 2.3,
+    wallThickness: 0.10,
+    insulationThickness: 0.20,
+    wallColor: 0xEEF1EA,
+    wallColorAccent: 0x1f8b5b,
+    insulationColor: 0xf3e6c8,
+    doorHingeSide: 'left',        // 'left' or 'right'
+    doorOpenAngle: Math.PI * 0.62
+  },
+
+  solar: {
+    panelWidth: 1.9, panelDepth: 1.2, panelThickness: 0.05,
+    wattPeak: 40,                 // W
+    tiltAngle: -0.36,             // radians
+    mountHeightAboveBox: 0.9
+  },
+
+  battery: {
+    voltage: 12, capacityAh: 12,
+    initialPercent: 68,
+    minPercentForAC: 20,          // below this, auto-power falls back to AC
+    lowBatteryWarnPercent: 15
+  },
+
+  chargeController: { model: '12V 10A PWM', maxCurrentA: 10 },
+
+  peltier: {
+    model: 'TEC1-12703',
+    coolingPowerW: 36,            // electrical draw while active
+    coolingRatePerSec: 0.42,      // how fast temp approaches target (exp. approach)
+    hysteresisC: 0.6
+  },
+
+  fans: { count: 2, spinSpeedRadPerSec: 9.0 },
+
+  acCharger: { outputW: 60, label: '12V 3–5A AC/DC Charger' },
+
+  usb: { outputW: 10, label: '5V 2A USB (DC-DC converter)' },
+
+  weatherModes: {
+    day:    { label: 'Day',    solarFactor: 1.00, sky: 0x8fd3ee, sunColor: 0xfff1c8, sunIntensity: 1.25, ambient: 0.55 },
+    cloudy: { label: 'Cloudy', solarFactor: 0.35, sky: 0x7f9098, sunColor: 0xdfe3e6, sunIntensity: 0.55, ambient: 0.45 },
+    night:  { label: 'Night',  solarFactor: 0.00, sky: 0x040a12, sunColor: 0x7fa8ff, sunIntensity: 0.18, ambient: 0.16 }
+  },
+
+  temperature: {
+    ambientC: 32,
+    initialC: 18,
+    targetC: 10,
+    minC: 2, maxC: 35,
+    doorOpenRiseRatePerSec: 0.55,
+    ambientLeakRatePerSec: 0.05,
+    idleDrawW: 3                  // ESP32 + sensor + display, always-on
+  },
+
+  simulation: {
+    batterySimScale: 0.012,       // converts net Watts -> %/sec (visual pacing, not real physics)
+    graphSampleMs: 1000,
+    graphWindow: 60,
+    autoPowerDefault: true
+  },
+
+  produce: [
+    { kind: 'tomato',  color: 0xd1432b, x: -0.55, z: 0.25, shelfY: -0.15 },
+    { kind: 'tomato',  color: 0xd1432b, x: -0.35, z: 0.30, shelfY: -0.15 },
+    { kind: 'carrot',  color: 0xe38027, x: -0.05, z: 0.20, shelfY: -0.15 },
+    { kind: 'apple',   color: 0xb8203a, x:  0.30, z: 0.28, shelfY: -0.15 },
+    { kind: 'apple',   color: 0x9fbf3b, x:  0.50, z: 0.22, shelfY: -0.15 },
+    { kind: 'milk',    color: 0xf4f2ea, x:  0.05, z: 0.15, shelfY: 0.42 },
+    { kind: 'milk',    color: 0xf4f2ea, x:  0.35, z: 0.10, shelfY: 0.42 },
+    { kind: 'leaf',    color: 0x4f8b3b, x: -0.55, z: 0.10, shelfY: 0.42 }
+  ],
+
+  colors: {
+    powerSolarWire: 0xF2B134,
+    powerBatteryWire: 0x57C7D6,
+    powerACWire: 0xE2895C,
+    powerUSBWire: 0x8fd6ab,
+    coldAir: 0x8fe3f2,
+    hotAir: 0xff8a5c
+  }
+};
+
+/* =========================================================================
+   STATE
+   ========================================================================= */
+const STATE = {
+  weather: 'day',
+  autoPower: CONFIG.simulation.autoPowerDefault,
+  acAvailable: true,
+  usbCharging: false,
+  manualSource: 'Solar',
+  powerSource: 'Solar',
+
+  doorOpen: false,
+  internalView: false,
+  transparentView: false,
+  explodedView: false,
+  explodeFactor: 0,
+
+  currentTemp: CONFIG.temperature.initialC,
+  targetTemp: CONFIG.temperature.targetC,
+  coolingOn: false,
+  fansOn: false,
+
+  batteryPercent: CONFIG.battery.initialPercent,
+  solarPowerW: 0,
+  acPowerW: 0,
+
+  demoRunning: false,
+
+  history: { t: [], temp: [], battery: [], solar: [] }
+};
+
+/* =========================================================================
+   THREE.JS SETUP
+   ========================================================================= */
+const canvas = document.getElementById('three-canvas');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(CONFIG.weatherModes.day.sky);
+scene.fog = new THREE.Fog(CONFIG.weatherModes.day.sky, 14, 34);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth/window.innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const hemiLight = new THREE.HemisphereLight(0xbfe9d8, 0x0a1210, 0.5);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff1c8, 1.2);
+sunLight.position.set(6,10,5);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048,2048);
+sunLight.shadow.camera.left=-9; sunLight.shadow.camera.right=9;
+sunLight.shadow.camera.top=9; sunLight.shadow.camera.bottom=-9;
+scene.add(sunLight);
+
+const moonLight = new THREE.PointLight(0x7fa8ff, 0.0, 20);
+moonLight.position.set(-5,7,-4);
+scene.add(moonLight);
+
+const fillLight = new THREE.PointLight(0x57C7D6, 0.4, 16);
+fillLight.position.set(-3,2,4);
+scene.add(fillLight);
+
+// Ground
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(22,64),
+  new THREE.MeshStandardMaterial({ color:0x0e1f19, roughness:0.95 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.position.y = -1.5;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const grid = new THREE.GridHelper(22,44,0x1f4438,0x142622);
+grid.position.y = -1.49;
+grid.material.transparent = true; grid.material.opacity = 0.3;
+scene.add(grid);
+
+// Sun/Moon visual marker
+const sunMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.35,16,16),
+  new THREE.MeshBasicMaterial({ color:0xfff1c8 })
+);
+sunMesh.position.set(7,9,-6);
+scene.add(sunMesh);
+
+// Stars (visible mainly at night)
+const starGeo = new THREE.BufferGeometry();
+const starCount = 200;
+const starPos = new Float32Array(starCount*3);
+for(let i=0;i<starCount;i++){
+  starPos[i*3]   = (Math.random()-0.5)*40;
+  starPos[i*3+1] = Math.random()*14 + 4;
+  starPos[i*3+2] = (Math.random()-0.5)*40 - 10;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos,3));
+const starMat = new THREE.PointsMaterial({ color:0xffffff, size:0.06, transparent:true, opacity:0 });
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+/* =========================================================================
+   MATERIALS
+   ========================================================================= */
+const M = {
+  wall: new THREE.MeshStandardMaterial({ color: CONFIG.box.wallColor, roughness:0.55, metalness:0.05 }),
+  wallAccent: new THREE.MeshStandardMaterial({ color: CONFIG.box.wallColorAccent, roughness:0.45, metalness:0.1 }),
+  door: new THREE.MeshStandardMaterial({ color: 0xE7EAE1, roughness:0.5, metalness:0.08 }),
+  insulation: new THREE.MeshStandardMaterial({ color: CONFIG.box.insulationColor, roughness:0.9, metalness:0.0 }),
+  chamberWall: new THREE.MeshStandardMaterial({ color:0xf5fbf7, roughness:0.5, metalness:0.05 }),
+  chrome: new THREE.MeshStandardMaterial({ color:0xc9ccd0, roughness:0.25, metalness:0.85 }),
+  alum: new THREE.MeshStandardMaterial({ color:0xd6dadd, roughness:0.35, metalness:0.75 }),
+  darkAlum: new THREE.MeshStandardMaterial({ color:0x8b9296, roughness:0.4, metalness:0.7 }),
+  panelGlass: new THREE.MeshStandardMaterial({ color:0x122a4a, roughness:0.25, metalness:0.5 }),
+  pcb: new THREE.MeshStandardMaterial({ color:0x0e5c3a, roughness:0.55, metalness:0.15 }),
+  batteryBody: new THREE.MeshStandardMaterial({ color:0x2c2f31, roughness:0.5, metalness:0.2 }),
+  peltierOff: new THREE.MeshStandardMaterial({ color:0xefeee6, roughness:0.35, metalness:0.1 }),
+  peltierOn: new THREE.MeshStandardMaterial({ color:0x8fe3f2, roughness:0.3, metalness:0.2, emissive:0x2a8ea8, emissiveIntensity:0.6 }),
+  screenOff: new THREE.MeshStandardMaterial({ color:0x0a1a14, roughness:0.4 }),
+  screenOn: new THREE.MeshStandardMaterial({ color:0x0a1a14, emissive:0x1fbf7a, emissiveIntensity:0.7 }),
+  ledGreen: new THREE.MeshStandardMaterial({ color:0x33ff8f, emissive:0x33ff8f, emissiveIntensity:1.2 }),
+  ledBlueOn: new THREE.MeshStandardMaterial({ color:0x4dd3ff, emissive:0x4dd3ff, emissiveIntensity:1.3 }),
+  ledBlueOff: new THREE.MeshStandardMaterial({ color:0x244a4d, roughness:0.6 }),
+  ledRedOn: new THREE.MeshStandardMaterial({ color:0xff5a4d, emissive:0xff5a4d, emissiveIntensity:1.3 }),
+  ledRedOff: new THREE.MeshStandardMaterial({ color:0x4a2222, roughness:0.6 }),
+  wireRed: new THREE.MeshStandardMaterial({ color:0xcc2222 }),
+  wireBlack: new THREE.MeshStandardMaterial({ color:0x1a1a1a }),
+  wireYellow: new THREE.MeshStandardMaterial({ color:0xE2895C }),
+  shelf: new THREE.MeshStandardMaterial({ color:0xd8dfd6, roughness:0.5, metalness:0.1, transparent:true, opacity:0.85 }),
+  phoneBody: new THREE.MeshStandardMaterial({ color:0x222528, roughness:0.4, metalness:0.3 }),
+  phoneScreenOff: new THREE.MeshStandardMaterial({ color:0x0a0c0d }),
+  phoneScreenOn: new THREE.MeshStandardMaterial({ color:0x0a0c0d, emissive:0x4dd3ff, emissiveIntensity:0.6 }),
+  acBody: new THREE.MeshStandardMaterial({ color:0x2f3336, roughness:0.5, metalness:0.3 })
+};
+
+function labeled(mesh, label, info, spec){
+  mesh.userData.label = label;
+  mesh.userData.info = info;
+  mesh.userData.spec = spec || '';
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/* =========================================================================
+   ROOT GROUPS (used for exploded view separation)
+   ========================================================================= */
+const root = new THREE.Group(); scene.add(root);
+const shellGroup = new THREE.Group();         // outer walls + door
+const insulationGroup = new THREE.Group();    // insulation inner shell
+const chamberGroup = new THREE.Group();       // produce + shelves + cold heatsink
+const coolingGroup = new THREE.Group();       // peltier stack + hot/cold heatsinks + fans
+const electronicsGroup = new THREE.Group();   // controller, battery, ESP32, wiring tray
+const solarGroup = new THREE.Group();         // solar panel + struts
+const peripheralsGroup = new THREE.Group();   // AC charger, phone, USB
+
+root.add(shellGroup, insulationGroup, chamberGroup, coolingGroup, electronicsGroup, solarGroup, peripheralsGroup);
+
+const B = CONFIG.box;
+const hw = B.width/2, hh = B.height/2, hd = B.depth/2;
+const wt = B.wallThickness, it = B.insulationThickness;
+
+// Home (rest) positions for exploded view
+const HOME = {
+  shell: new THREE.Vector3(0,0,0),
+  insulation: new THREE.Vector3(0,0,0),
+  chamber: new THREE.Vector3(0,0,0),
+  cooling: new THREE.Vector3(0,0,0),
+  electronics: new THREE.Vector3(0,0,0)
+};
+const EXPLODED = {
+  shell: new THREE.Vector3(0, 1.5, 0.6),
+  insulation: new THREE.Vector3(0, 0.7, 0.3),
+  chamber: new THREE.Vector3(0, 0, 0),
+  cooling: new THREE.Vector3(0, -0.2, -1.4),
+  electronics: new THREE.Vector3(0, -1.5, 1.1)
+};
+
+/* ---------- Outer shell: walls (back, left, right, top, bottom) + door ---------- */
+function wallBox(w,h,d,x,y,z,mat){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(x,y,z);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+shellGroup.add(labeled(wallBox(B.width, wt, B.depth, 0, -hh+wt/2, 0, M.wall), 'Outer Shell — Base', 'Weatherproof outer panel forming the base of the enclosure.'));
+shellGroup.add(labeled(wallBox(B.width, wt, B.depth, 0, hh-wt/2, 0, M.wall), 'Outer Shell — Top', 'Weatherproof outer panel forming the top of the enclosure.'));
+shellGroup.add(labeled(wallBox(wt, B.height, B.depth, -hw+wt/2, 0, 0, M.wall), 'Outer Shell — Left', 'Side wall of the insulated outer body.'));
+shellGroup.add(labeled(wallBox(wt, B.height, B.depth, hw-wt/2, 0, 0, M.wall), 'Outer Shell — Right', 'Side wall of the insulated outer body.'));
+const backWallMesh = wallBox(B.width, B.height, wt, 0, 0, -hd+wt/2, M.wall);
+shellGroup.add(labeled(backWallMesh, 'Outer Shell — Back', 'Back panel; the Peltier module is mounted through this wall.'));
+
+// Front wall: split into a lower fixed skirt (below door) + the door itself
+const skirtH = 0.24;
+const frontSkirt = wallBox(B.width, skirtH, wt, 0, -hh+skirtH/2, hd-wt/2, M.wallAccent);
+shellGroup.add(labeled(frontSkirt, 'Front Skirt', 'Base trim panel below the door, houses the AC/USB port cluster.'));
+
+const doorH = B.height - skirtH;
+const doorGeo = new THREE.BoxGeometry(B.width-0.04, doorH-0.04, wt);
+const doorPanel = new THREE.Mesh(doorGeo, M.door);
+doorPanel.castShadow = true; doorPanel.receiveShadow = true;
+labeled(doorPanel, 'Insulated Door', 'Hinged, gasket-sealed door. Opening it lets in warm ambient air, causing chamber temperature to rise.');
+
+const doorPivot = new THREE.Group();
+const hingeX = B.doorHingeSide === 'left' ? -hw+0.02 : hw-0.02;
+doorPivot.position.set(hingeX, -hh+skirtH+doorH/2, hd-wt/2);
+const doorLocalX = B.doorHingeSide === 'left' ? (B.width-0.04)/2 : -(B.width-0.04)/2;
+doorPanel.position.set(doorLocalX, 0, 0);
+doorPivot.add(doorPanel);
+shellGroup.add(doorPivot);
+
+// Door handle
+const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.32,10), M.chrome);
+handle.rotation.z = Math.PI/2;
+handle.position.set(B.doorHingeSide==='left' ? (B.width-0.04)-0.18 : -(B.width-0.04)+0.18, 0, 0.06);
+doorPanel.add(handle);
+
+// Green brand band + logo
+const band = new THREE.Mesh(new THREE.BoxGeometry(B.width+0.01,0.16,0.02), M.wallAccent);
+band.position.set(0, hh-0.34, hd-wt/2-0.005+wt/2+0.001);
+shellGroup.add(band);
+
+/* ---- BIG VENDI-COOL brand plaque, mounted directly on the door so it opens with it ---- */
+function makeLogoTexture(){
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 300;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  // leaf/snowflake mark
+  ctx.save();
+  ctx.translate(96,150);
+  const grd = ctx.createLinearGradient(-80,-80,80,80);
+  grd.addColorStop(0,'#5cc98a'); grd.addColorStop(1,'#2f6b4a');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(0,0,84,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#eafff0'; ctx.lineWidth=7; ctx.lineCap='round';
+  for(let i=0;i<6;i++){
+    ctx.save(); ctx.rotate(i*Math.PI/3);
+    ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(0,52); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(-14,-46); ctx.moveTo(0,-34); ctx.lineTo(14,-46); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,34); ctx.lineTo(-14,46); ctx.moveTo(0,34); ctx.lineTo(14,46); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+  // wordmark
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillStyle = '#EAF3EC';
+  ctx.font = '900 120px Arial, sans-serif';
+  ctx.fillText('VENDI-COOL', 210, 178);
+  ctx.fillStyle = '#8fd6ab';
+  ctx.font = '700 32px Arial, sans-serif';
+  ctx.fillText('SOLAR  SMART  COLD  STORAGE', 214, 224);
+  return new THREE.CanvasTexture(c);
+}
+const logoTexture = makeLogoTexture();
+const logoMat = new THREE.MeshBasicMaterial({ map: logoTexture, transparent:true });
+const logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 0.75), logoMat);
+// child of the door panel (local coords, centered on door) so it swings open with the door
+logoPlane.position.set(0, doorH/2 - 0.52, wt/2 + 0.008);
+doorPanel.add(logoPlane);
+labeled(logoPlane, 'VENDI-COOL Brand Plaque', 'Product identity: VENDI-COOL — Solar Smart Cold Storage. Built for SIH 2026 to keep farm produce fresh without grid power.');
+
+// Front skirt: OLED display + LEDs + ports (as before, refined)
+const dispFrame = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.32,0.03), M.chrome);
+dispFrame.position.set(-1.1, -hh+skirtH/2, hd+0.005);
+shellGroup.add(dispFrame);
+
+/* ---- OLED: real canvas-texture readout, redrawn live to mirror the dashboard ---- */
+const oledCanvas = document.createElement('canvas');
+oledCanvas.width = 256; oledCanvas.height = 146;
+const oledCtx = oledCanvas.getContext('2d');
+const oledTexture = new THREE.CanvasTexture(oledCanvas);
+oledTexture.minFilter = THREE.LinearFilter;
+M.oledOn = new THREE.MeshBasicMaterial({ map: oledTexture });
+M.oledOff = new THREE.MeshStandardMaterial({ color:0x081410, roughness:0.6 });
+
+const dispScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.42,0.24), M.oledOff);
+dispScreen.position.set(-1.1, -hh+skirtH/2, hd+0.021);
+shellGroup.add(labeled(dispScreen, '0.96" OLED Display', 'SSD1306 128×64 OLED driven directly by the ESP32 — always shows the exact same temperature, target and status as the on-screen dashboard.', '128×64px · I2C · always synced live'));
+
+function drawOled(){
+  const ctx = oledCtx, w=oledCanvas.width, h=oledCanvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle = '#020b07';
+  ctx.fillRect(0,0,w,h);
+  ctx.fillStyle = '#3af2a0';
+  ctx.font = '700 17px monospace';
+  ctx.textBaseline = 'top';
+  ctx.fillText('VENDI-COOL', 10, 8);
+  ctx.fillStyle = '#6f9384';
+  ctx.textAlign = 'right';
+  ctx.fillText(CONFIG.weatherModes[STATE.weather].label.toUpperCase(), w-10, 8);
+  ctx.textAlign = 'left';
+  ctx.font = '700 56px monospace';
+  ctx.fillStyle = '#eafff4';
+  ctx.fillText(STATE.currentTemp.toFixed(1)+'°', 10, 32);
+  ctx.font = '600 15px monospace';
+  ctx.fillStyle = '#3af2a0';
+  ctx.fillText('SET '+STATE.targetTemp.toFixed(0)+'°C', 10, 96);
+  ctx.fillText('BAT '+STATE.batteryPercent.toFixed(0)+'%', 132, 96);
+  ctx.font = '700 16px monospace';
+  ctx.fillStyle = STATE.coolingOn ? '#4dd3ff' : '#6f9384';
+  ctx.fillText(STATE.coolingOn ? '❄ COOLING' : 'IDLE', 10, 118);
+  ctx.font = '600 12px monospace';
+  ctx.fillStyle = '#6f9384';
+  ctx.textAlign = 'right';
+  ctx.fillText(STATE.powerSource.toUpperCase(), w-10, 121);
+  ctx.textAlign = 'left';
+  oledTexture.needsUpdate = true;
+}
+
+const ledDefs = [
+  {mat:'ledGreen', x:-0.62, label:'SAFE Indicator', info:'Green LED — chamber is within the safe temperature band.'},
+  {mat:'ledBlueOff', x:-0.44, label:'COOLING Indicator', info:'Blue LED — lights when the Peltier module is actively cooling.'},
+  {mat:'ledRedOff', x:-0.26, label:'LOW BATTERY Indicator', info:'Red LED — warns when battery charge is low.'}
+];
+const ledMeshes = {};
+ledDefs.forEach(d=>{
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.035,14,14), M[d.mat]);
+  led.position.set(d.x, -hh+skirtH/2, hd+0.02);
+  shellGroup.add(labeled(led, d.label, d.info));
+  ledMeshes[d.label]=led;
+});
+
+// USB port + AC input jack on skirt
+const usbPort = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.05,0.03), new THREE.MeshStandardMaterial({color:0x1c1c1c}));
+usbPort.position.set(0.55, -hh+skirtH/2, hd+0.01);
+shellGroup.add(labeled(usbPort, 'USB Output Port', 'Battery → DC-DC converter → USB. Lets farmers charge a phone from stored solar power.', CONFIG.usb.label));
+const acJack = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.05,12), new THREE.MeshStandardMaterial({color:0x1c1c1c}));
+acJack.rotation.x = Math.PI/2;
+acJack.position.set(0.85, -hh+skirtH/2, hd+0.01);
+shellGroup.add(labeled(acJack, 'AC Charger Input', 'Accepts the AC/DC charger for backup battery charging at night or on cloudy days.', CONFIG.acCharger.label));
+
+/* ---------- Insulation shell (inset, only meaningfully visible in transparent/exploded) ---------- */
+const insW = B.width - 2*wt, insH = B.height - 2*wt, insD = B.depth - 2*wt;
+function insWallBox(w,h,d,x,y,z){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), M.insulation);
+  m.position.set(x,y,z);
+  return m;
+}
+insulationGroup.add(labeled(insWallBox(insW-it, it, insD-it, 0, insH/2-it/2, 0), 'Insulation — Top', 'PUF / thermocol insulation layer minimizing heat ingress.', `Thickness: ${it*100}mm`));
+insulationGroup.add(labeled(insWallBox(insW-it, it, insD-it, 0, -insH/2+it/2, 0), 'Insulation — Base', 'PUF / thermocol insulation layer minimizing heat ingress.', `Thickness: ${it*100}mm`));
+insulationGroup.add(labeled(insWallBox(it, insH, insD-it, -insW/2+it/2, 0, 0), 'Insulation — Left', 'Foam insulation lining reduces thermal transfer through the side wall.'));
+insulationGroup.add(labeled(insWallBox(it, insH, insD-it, insW/2-it/2, 0, 0), 'Insulation — Right', 'Foam insulation lining reduces thermal transfer through the side wall.'));
+insulationGroup.add(labeled(insWallBox(insW, insH, it, 0, 0, -insD/2+it/2), 'Insulation — Back', 'Foam insulation lining reduces thermal transfer through the back wall.'));
+
+/* ---------- Chamber: shelves + produce ---------- */
+const shelfW = insW - it*2 - 0.06, shelfD = insD - it*2 - 0.1;
+const shelf1 = new THREE.Mesh(new THREE.BoxGeometry(shelfW,0.02,shelfD), M.shelf);
+shelf1.position.set(0,-0.15,0.02);
+chamberGroup.add(labeled(shelf1,'Storage Shelf (Lower)','Holds vegetables and fruit crates for temporary cold preservation.', 'Perforated, corrosion-resistant · ~15kg load'));
+const shelf2 = new THREE.Mesh(new THREE.BoxGeometry(shelfW,0.02,shelfD*0.7), M.shelf);
+shelf2.position.set(0,0.42,-0.05);
+chamberGroup.add(labeled(shelf2,'Storage Shelf (Upper)','Upper shelf, suitable for milk cans and smaller produce crates.', 'Perforated, corrosion-resistant · ~10kg load'));
+
+function makeProduceMesh(p){
+  let g;
+  const s=0.09;
+  switch(p.kind){
+    case 'tomato': g = new THREE.SphereGeometry(s,12,12); break;
+    case 'apple': g = new THREE.SphereGeometry(s*0.95,12,12); break;
+    case 'carrot': g = new THREE.ConeGeometry(s*0.6, s*2.1, 10); break;
+    case 'leaf': g = new THREE.ConeGeometry(s*0.7, s*1.6, 4); break;
+    case 'milk': g = new THREE.BoxGeometry(s*1.6,s*2.4,s*1.6); break;
+    default: g = new THREE.SphereGeometry(s,10,10);
+  }
+  const mat = new THREE.MeshStandardMaterial({ color:p.color, roughness:0.55, metalness:0.05 });
+  const m = new THREE.Mesh(g, mat);
+  m.position.set(p.x, p.shelfY + 0.11, p.z);
+  if(p.kind==='carrot') m.rotation.z = Math.PI;
+  return m;
+}
+CONFIG.produce.forEach(p=>{
+  const m = makeProduceMesh(p);
+  const niceName = p.kind.charAt(0).toUpperCase()+p.kind.slice(1);
+  labeled(m, niceName, `Fresh ${p.kind} kept cool for longer shelf life. VENDI-COOL preserves produce — it does not make ice.`);
+  chamberGroup.add(m);
+});
+
+/* ---------- Cooling system: Peltier + heatsinks + fans (mounted on back wall) ---------- */
+const zBack = -hd + wt/2;
+
+const hotHeatsink = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.55,0.16), M.alum);
+hotHeatsink.position.set(0, 0.15, zBack - 0.18);
+coolingGroup.add(labeled(hotHeatsink, 'Hot Side Heatsink', 'Aluminium heatsink mounted outside the box; rejects heat pumped out by the Peltier module.', 'Finned aluminium · convection + forced air'));
+for(let i=0;i<7;i++){
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.02,0.14), M.alum);
+  fin.position.set(0, 0.15 -0.24 + i*0.08, zBack-0.18);
+  coolingGroup.add(fin);
+}
+const peltier = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,0.05), M.peltierOff);
+peltier.position.set(0, 0.15, zBack - 0.02);
+coolingGroup.add(labeled(peltier, 'TEC1-12703 Peltier Module', 'Thermoelectric cooler: pumps heat from the cold (inside) face to the hot (outside) face when powered.', `Draw: ${CONFIG.peltier.coolingPowerW}W`));
+
+const coldHeatsink = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.14), M.alum);
+coldHeatsink.position.set(0, 0.15, zBack + 0.14);
+coolingGroup.add(labeled(coldHeatsink, 'Cold Side Heatsink', 'Absorbs cold from the Peltier module and, with the fan, spreads chilled air through the chamber.', 'Finned aluminium · in-chamber, food-safe'));
+
+function makeFan(radius, x, y, z, facing){
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.015, 8, 24), M.darkAlum);
+  g.add(ring);
+  const rotor = new THREE.Group();
+  for(let i=0;i<3;i++){
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(radius*1.6, 0.03, 0.01), M.chrome);
+    blade.rotation.z = i * (Math.PI*2/3);
+    rotor.add(blade);
+  }
+  g.add(rotor);
+  g.position.set(x,y,z);
+  if(facing==='z') { /* default already facing +z ring plane */ }
+  g.userData.rotor = rotor;
+  return g;
+}
+const hotFan = makeFan(0.24, 0, 0.15, zBack-0.27, 'z');
+coolingGroup.add(hotFan);
+labeled(hotFan.children[0], 'Hot Side Fan', 'Draws ambient air across the hot heatsink to reject heat outside the box.', '12V DC · 40mm · exhaust');
+const coldFan = makeFan(0.2, 0, 0.15, zBack+0.22, 'z');
+coolingGroup.add(coldFan);
+labeled(coldFan.children[0], 'Cold Side Fan', 'Circulates chilled air from the cold heatsink into the storage chamber.', '12V DC · 40mm · circulation');
+
+/* ---------- Temperature sensor ---------- */
+const probe = new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,0.28,10), M.chrome);
+probe.rotation.z = Math.PI/2.3;
+probe.position.set(0.55, -0.05, 0.15);
+chamberGroup.add(labeled(probe, 'DS18B20 Temperature Sensor', 'Waterproof digital probe reporting chamber temperature to the ESP32, which decides when to run the Peltier module.', '1-Wire digital · ±0.5°C · -55 to +125°C'));
+
+/* ---------- Electronics compartment (bottom-back utility tray) ---------- */
+const trayY = -hh + wt + 0.16;
+const trayZ = -hd + wt + 0.35;
+
+const battMesh = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.42,0.34), M.batteryBody);
+battMesh.position.set(0.85, trayY, trayZ);
+electronicsGroup.add(labeled(battMesh, '12V 12Ah Battery', 'Sealed lead-acid battery. Stores solar and AC-charged energy to run cooling overnight or on cloudy days.', `${CONFIG.battery.voltage}V, ${CONFIG.battery.capacityAh}Ah`));
+const battTerm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.04,8), M.wireRed);
+battTerm1.position.set(0.7, trayY+0.23, trayZ);
+electronicsGroup.add(battTerm1);
+
+const controllerMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.3,0.09), new THREE.MeshStandardMaterial({color:0x2255aa, roughness:0.4}));
+controllerMesh.position.set(0.85, trayY+0.35, trayZ-0.28);
+electronicsGroup.add(labeled(controllerMesh, 'Solar Charge Controller', 'Regulates solar input and protects the battery from overcharge.', CONFIG.chargeController.model));
+
+const espMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.03,0.45), M.pcb);
+espMesh.position.set(0.1, trayY, trayZ);
+electronicsGroup.add(labeled(espMesh, 'ESP32 Dev Board (WiFi)', 'Reads the temperature sensor, drives the OLED display, and switches the MOSFET to control cooling.', 'Dual-core 240MHz · WiFi+BT · 3.3V logic'));
+
+const mosfetMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.03,0.2), M.pcb);
+mosfetMesh.position.set(0.1, trayY, trayZ+0.32);
+electronicsGroup.add(labeled(mosfetMesh, 'MOSFET Driver Module', 'Switches high-current Peltier and fan power under ESP32 logic-level control.', 'IRF520 · N-channel · logic-level gate'));
+
+function wireTube(a,b,mat,r=0.011){
+  const mid = new THREE.Vector3((a.x+b.x)/2,(a.y+b.y)/2+0.12,(a.z+b.z)/2);
+  const curve = new THREE.CatmullRomCurve3([a,mid,b]);
+  const geo = new THREE.TubeGeometry(curve,16,r,6,false);
+  return new THREE.Mesh(geo, mat);
+}
+electronicsGroup.add(wireTube(new THREE.Vector3(0.85,trayY+0.5,trayZ-0.28), new THREE.Vector3(0.85,trayY+0.2,trayZ), M.wireRed));
+electronicsGroup.add(wireTube(new THREE.Vector3(0.6,trayY,trayZ-0.1), new THREE.Vector3(0,0.15,zBack), M.wireYellow, 0.009));
+electronicsGroup.add(wireTube(new THREE.Vector3(0.85,trayY,trayZ), new THREE.Vector3(0.2,trayY,trayZ+0.15), M.wireBlack));
+
+/* ---------- Solar panel + struts ---------- */
+const S = CONFIG.solar;
+const panelMesh = new THREE.Mesh(new THREE.BoxGeometry(S.panelWidth, S.panelThickness, S.panelDepth), M.panelGlass);
+panelMesh.castShadow = true;
+solarGroup.add(labeled(panelMesh, 'Solar Panel (40W, 12V)', 'Monocrystalline panel converting sunlight into DC power to charge the battery via the charge controller.', `${S.wattPeak}Wp · 12V monocrystalline`));
+const gridLineMat = new THREE.LineBasicMaterial({ color:0x3a6fa8 });
+for(let i=-3;i<=3;i++){
+  const pts=[new THREE.Vector3(i*S.panelWidth/7,0.03,-S.panelDepth/2+0.05), new THREE.Vector3(i*S.panelWidth/7,0.03,S.panelDepth/2-0.05)];
+  solarGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridLineMat));
+}
+panelMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(panelMesh.geometry), new THREE.LineBasicMaterial({color:0xb9bec2})));
+
+solarGroup.position.set(-0.9, hh + S.mountHeightAboveBox, 0.1);
+solarGroup.rotation.x = S.tiltAngle;
+
+const strutMat = M.chrome;
+function strut(x,y,z,rz,rx){
+  const g = new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,0.85,8), strutMat);
+  g.position.set(x,y,z); g.rotation.z = rz; g.rotation.x = rx||0;
+  root.add(g);
+}
+strut(-1.55, hh+0.55, -0.25, 0.55,-0.15);
+strut(-0.25, hh+0.55, 0.45, -0.5,-0.15);
+
+/* ---------- Peripherals: AC charger + phone ---------- */
+const acBox = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.14,0.09), M.acBody);
+acBox.position.set(1.6, -1.35, 1.2);
+peripheralsGroup.add(labeled(acBox, 'AC/DC Battery Charger', 'Charges the battery from mains AC power (230V) when solar is unavailable — the backup path.', CONFIG.acCharger.label));
+peripheralsGroup.add(wireTube(new THREE.Vector3(1.5,-1.3,1.15), new THREE.Vector3(0.85,-hh+0.05,hd+0.01), M.wireYellow, 0.012));
+
+const phoneGroup = new THREE.Group();
+const phoneBody = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.02,0.34), M.phoneBody);
+const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.13,0.29), M.phoneScreenOff);
+phoneScreen.rotation.x = -Math.PI/2; phoneScreen.position.y = 0.011;
+phoneGroup.add(phoneBody, phoneScreen);
+phoneGroup.position.set(0.55, -hh - skirtH*0 + 0.03, hd + 0.22);
+phoneGroup.rotation.x = -0.06;
+peripheralsGroup.add(phoneGroup);
+labeled(phoneBody, 'Farmer\'s Phone (USB charging)', 'Demonstrates USB output: Battery → DC-DC converter → USB → Phone.');
+
+/* =========================================================================
+   POWER-FLOW PARTICLES
+   ========================================================================= */
+function worldPos(obj){ const v = new THREE.Vector3(); obj.getWorldPosition(v); return v; }
+
+class FlowPath{
+  constructor(getFrom,getTo,color,count=5,speed=0.5){
+    this.getFrom=getFrom; this.getTo=getTo; this.speed=speed;
+    this.group = new THREE.Group();
+    this.particles=[];
+    for(let i=0;i<count;i++){
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.035,8,8), new THREE.MeshBasicMaterial({color}));
+      m.userData.phase = i/count;
+      m.visible=false;
+      this.group.add(m);
+      this.particles.push(m);
+    }
+    scene.add(this.group);
+  }
+  update(dt, active){
+    if(!active){ this.particles.forEach(p=>p.visible=false); return; }
+    const from = this.getFrom(), to = this.getTo();
+    this.particles.forEach(p=>{
+      p.visible = true;
+      p.userData.phase = (p.userData.phase + dt*this.speed) % 1;
+      const t = p.userData.phase;
+      p.position.lerpVectors(from,to,t);
+      p.position.y += Math.sin(t*Math.PI)*0.25;
+    });
+  }
+}
+
+let flows = {}; // built after first render tick once world positions stabilize
+
+function buildFlows(){
+  flows.solarToController = new FlowPath(
+    ()=>worldPos(panelMesh), ()=>worldPos(controllerMesh), CONFIG.colors.powerSolarWire, 5, 0.55);
+  flows.controllerToBattery = new FlowPath(
+    ()=>worldPos(controllerMesh), ()=>worldPos(battMesh), CONFIG.colors.powerSolarWire, 4, 0.6);
+  flows.batteryToCooling = new FlowPath(
+    ()=>worldPos(battMesh), ()=>worldPos(peltier), CONFIG.colors.powerBatteryWire, 5, 0.7);
+  flows.acToBattery = new FlowPath(
+    ()=>worldPos(acBox), ()=>worldPos(battMesh), CONFIG.colors.powerACWire, 4, 0.5);
+  flows.batteryToUSB = new FlowPath(
+    ()=>worldPos(battMesh), ()=>worldPos(phoneBody), CONFIG.colors.powerUSBWire, 4, 0.6);
+}
+
+/* =========================================================================
+   AIRFLOW PARTICLES (cold inside, hot outside)
+   ========================================================================= */
+class AirFlow{
+  constructor(spawnFn, colorHex, count, life, spread){
+    this.spawnFn=spawnFn; this.life=life; this.spread=spread;
+    this.mat = new THREE.MeshBasicMaterial({color:colorHex, transparent:true, opacity:0.75});
+    this.group = new THREE.Group();
+    this.items=[];
+    for(let i=0;i<count;i++){
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.025,6,6), this.mat.clone());
+      m.visible=false;
+      this.reset(m, true);
+      this.group.add(m);
+      this.items.push(m);
+    }
+    scene.add(this.group);
+  }
+  reset(m, silent){
+    const base = this.spawnFn();
+    m.position.copy(base);
+    m.userData.vel = new THREE.Vector3(
+      (Math.random()-0.5)*this.spread.x,
+      (Math.random()*0.4+0.15)*this.spread.y,
+      (Math.random()-0.5)*this.spread.z
+    );
+    m.userData.age = silent ? Math.random()*this.life : 0;
+  }
+  update(dt, active){
+    this.items.forEach(m=>{
+      if(!active){ m.visible=false; return; }
+      m.visible=true;
+      m.userData.age += dt;
+      const t = m.userData.age/this.life;
+      m.material.opacity = Math.max(0, 0.75*(1-t));
+      m.position.addScaledVector(m.userData.vel, dt);
+      if(m.userData.age > this.life) this.reset(m,false);
+    });
+  }
+}
+
+const coldAir = new AirFlow(
+  ()=>worldPos(coldHeatsink).add(new THREE.Vector3(0,0,0.05)),
+  CONFIG.colors.coldAir, 24, 2.2, new THREE.Vector3(0.5,0.5,1.1)
+);
+const hotAir = new AirFlow(
+  ()=>worldPos(hotHeatsink).add(new THREE.Vector3(0,0,-0.05)),
+  CONFIG.colors.hotAir, 24, 1.6, new THREE.Vector3(0.6,1.1,0.6)
+);
+
+/* =========================================================================
+   CAMERA CONTROLS (custom lightweight orbit)
+   ========================================================================= */
+let theta=0.75, phi=1.15, radius=9.5;
+let targetTheta=theta, targetPhi=phi, targetRadius=radius;
+let panTarget = new THREE.Vector3(0,-0.1,0);
+let targetPan = panTarget.clone();
+let isDragging=false, dragButton=0, prevX=0, prevY=0;
+let autoRotate = false;
+
+function updateCamera(){
+  theta += (targetTheta-theta)*0.08;
+  phi += (targetPhi-phi)*0.08;
+  radius += (targetRadius-radius)*0.08;
+  panTarget.lerp(targetPan, 0.06);
+  const p = Math.max(0.2, Math.min(Math.PI-0.15, phi));
+  camera.position.x = panTarget.x + radius*Math.sin(p)*Math.sin(theta);
+  camera.position.y = panTarget.y + radius*Math.cos(p) + 0.3;
+  camera.position.z = panTarget.z + radius*Math.sin(p)*Math.cos(theta);
+  camera.lookAt(panTarget);
+}
+
+renderer.domElement.addEventListener('mousedown', e=>{ isDragging=true; dragButton=e.button; prevX=e.clientX; prevY=e.clientY; });
+window.addEventListener('mouseup', ()=> isDragging=false);
+window.addEventListener('mousemove', e=>{
+  if(!isDragging) return;
+  const dx=e.clientX-prevX, dy=e.clientY-prevY;
+  prevX=e.clientX; prevY=e.clientY;
+  if(dragButton===2){
+    panTarget.x -= dx*0.004*(radius/9);
+    panTarget.y += dy*0.004*(radius/9);
+    targetPan.copy(panTarget);
+  } else {
+    targetTheta -= dx*0.006;
+    targetPhi -= dy*0.006;
+  }
+});
+renderer.domElement.addEventListener('wheel', e=>{
+  e.preventDefault();
+  targetRadius = Math.max(3.5, Math.min(20, targetRadius + e.deltaY*0.005));
+},{passive:false});
+renderer.domElement.addEventListener('contextmenu', e=>e.preventDefault());
+// touch
+let lastTouchDist=null;
+renderer.domElement.addEventListener('touchstart', e=>{
+  if(e.touches.length===1){ isDragging=true; dragButton=0; prevX=e.touches[0].clientX; prevY=e.touches[0].clientY; }
+});
+renderer.domElement.addEventListener('touchend', ()=>{ isDragging=false; lastTouchDist=null; });
+renderer.domElement.addEventListener('touchmove', e=>{
+  if(e.touches.length===1 && isDragging){
+    const dx=e.touches[0].clientX-prevX, dy=e.touches[0].clientY-prevY;
+    prevX=e.touches[0].clientX; prevY=e.touches[0].clientY;
+    targetTheta -= dx*0.006; targetPhi -= dy*0.006;
+  } else if(e.touches.length===2){
+    const dist = Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+    if(lastTouchDist!=null) targetRadius = Math.max(3.5, Math.min(20, targetRadius - (dist-lastTouchDist)*0.02));
+    lastTouchDist = dist;
+  }
+  e.preventDefault();
+},{passive:false});
+
+/* =========================================================================
+   RAYCAST — hover tooltip + click info drawer
+   ========================================================================= */
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const tooltip = document.getElementById('tooltip');
+
+function labelObjects(){
+  const list=[];
+  root.traverse(o=>{ if(o.userData && o.userData.label) list.push(o); });
+  return list;
+}
+renderer.domElement.addEventListener('mousemove', e=>{
+  mouse.x=(e.clientX/window.innerWidth)*2-1;
+  mouse.y=-(e.clientY/window.innerHeight)*2+1;
+  raycaster.setFromCamera(mouse,camera);
+  const hit = raycaster.intersectObjects(labelObjects(), false)[0];
+  if(hit){
+    tooltip.style.opacity=1;
+    tooltip.style.left=(e.clientX+16)+'px';
+    tooltip.style.top=(e.clientY+16)+'px';
+    tooltip.innerHTML='<b>'+hit.object.userData.label+'</b>';
+    renderer.domElement.style.cursor='pointer';
+  } else {
+    tooltip.style.opacity=0;
+    renderer.domElement.style.cursor='grab';
+  }
+});
+renderer.domElement.addEventListener('click', e=>{
+  // While Demo Mode is active, a left click on the 3D area advances exactly one step
+  // instead of opening the info drawer.
+  if(STATE.demoRunning){ nextDemoStep(); return; }
+  raycaster.setFromCamera(mouse,camera);
+  const hit = raycaster.intersectObjects(labelObjects(), false)[0];
+  if(hit) openInfo(hit.object.userData);
+});
+
+const infoDrawer = document.getElementById('infoDrawer');
+document.getElementById('infoClose').addEventListener('click', ()=> infoDrawer.classList.remove('show'));
+function openInfo(data){
+  document.getElementById('infoTitle').textContent = data.label;
+  document.getElementById('infoText').textContent = data.info;
+  document.getElementById('infoSpec').textContent = data.spec || '';
+  infoDrawer.classList.add('show');
+}
+
+/* =========================================================================
+   CAMERA FOCUS + HIGHLIGHT (used by Demo Mode to zoom/highlight components)
+   ========================================================================= */
+function boundsCenterRadius(meshes, padding){
+  const box = new THREE.Box3();
+  let any = false;
+  (meshes||[]).forEach(m=>{ if(m){ box.expandByObject(m); any = true; } });
+  if(!any) return { center: new THREE.Vector3(0,-0.1,0), radius: 9.5 };
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z, 0.25);
+  const pad = padding || 2.2;
+  const radius = Math.max(1.6, Math.min(9.5, maxDim*pad + 1.1));
+  return { center, radius };
+}
+
+// Smoothly pans + zooms the orbit camera to frame the given meshes.
+function focusOnParts(meshes, opts){
+  opts = opts || {};
+  const { center, radius } = boundsCenterRadius(meshes, opts.padding);
+  targetPan.copy(center);
+  targetRadius = opts.radius || radius;
+  if(opts.phi !== undefined) targetPhi = opts.phi;
+}
+
+// Returns the camera to the default whole-unit overview framing.
+function focusHome(customRadius){
+  targetPan.set(0,-0.1,0);
+  targetPhi = 1.15;
+  targetRadius = customRadius || 9.5;
+}
+
+// Pulsing wireframe box drawn around whatever component is being explained.
+let highlightBox = null;
+let highlightMeshes = [];
+let highlightClock = 0;
+function setHighlight(meshes){
+  clearHighlight();
+  if(!meshes || !meshes.length) return;
+  highlightMeshes = meshes.slice();
+  const box = new THREE.Box3();
+  highlightMeshes.forEach(m=>box.expandByObject(m));
+  const size = box.getSize(new THREE.Vector3());
+  const geo = new THREE.BoxGeometry(size.x+0.14, size.y+0.14, size.z+0.14);
+  const edges = new THREE.EdgesGeometry(geo);
+  const mat = new THREE.LineBasicMaterial({ color:0x8fe3f2, transparent:true, opacity:0.9, depthTest:false });
+  highlightBox = new THREE.LineSegments(edges, mat);
+  highlightBox.renderOrder = 999;
+  highlightBox.position.copy(box.getCenter(new THREE.Vector3()));
+  scene.add(highlightBox);
+  highlightClock = 0;
+}
+function clearHighlight(){
+  if(highlightBox){
+    scene.remove(highlightBox);
+    highlightBox.geometry.dispose();
+    highlightBox.material.dispose();
+    highlightBox = null;
+  }
+  highlightMeshes = [];
+}
+function updateHighlight(dt){
+  if(!highlightBox) return;
+  highlightClock += dt;
+  const pulse = 0.55 + Math.sin(highlightClock*4.2)*0.35;
+  highlightBox.material.opacity = Math.max(0.18, pulse);
+  const box = new THREE.Box3();
+  highlightMeshes.forEach(m=>box.expandByObject(m));
+  highlightBox.position.copy(box.getCenter(new THREE.Vector3()));
+}
+
+// Builds a short spec line (used in the Demo Mode caption bar) from each
+// mesh's own labeled() spec string, so the on-screen spec always matches
+// what a click on the same part would show in the info drawer.
+function specLine(meshes){
+  return (meshes||[])
+    .map(m => (m && m.userData && m.userData.spec) ? (m.userData.label+' — '+m.userData.spec) : null)
+    .filter(Boolean)
+    .join('     ');
+}
+
+/* =========================================================================
+   UI WIRING
+   ========================================================================= */
+function setActive(btn, on){ btn.classList.toggle('active', !!on); }
+
+// View controls
+const btnDoor = document.getElementById('btnDoor');
+const btnInternal = document.getElementById('btnInternal');
+const btnTransparent = document.getElementById('btnTransparent');
+const btnExploded = document.getElementById('btnExploded');
+
+function setDoorOpen(open){
+  STATE.doorOpen = open;
+  btnDoor.textContent = open ? 'Close Door' : 'Open Door';
+  setActive(btnDoor, open);
+}
+function setTransparentView(on){
+  STATE.transparentView = on;
+  setActive(btnTransparent, on);
+  [M.wall, M.wallAccent, M.door].forEach(m=>{
+    m.transparent = on;
+    m.opacity = on ? 0.16 : 1;
+    m.depthWrite = !on;
+  });
+  M.insulation.transparent = true;
+  M.insulation.opacity = on ? 0.55 : (STATE.explodedView ? 1 : 0.0);
+}
+function setExplodedView(on){
+  STATE.explodedView = on;
+  setActive(btnExploded, on);
+  M.insulation.transparent = true;
+  M.insulation.opacity = on ? 1 : (STATE.transparentView ? 0.55 : 0.0);
+}
+
+btnDoor.addEventListener('click', ()=> setDoorOpen(!STATE.doorOpen));
+btnInternal.addEventListener('click', ()=>{
+  STATE.internalView = !STATE.internalView;
+  setActive(btnInternal, STATE.internalView);
+  backWallMesh.visible = !STATE.internalView;
+  if(STATE.internalView && !STATE.doorOpen) setDoorOpen(true);
+});
+btnTransparent.addEventListener('click', ()=> setTransparentView(!STATE.transparentView));
+btnExploded.addEventListener('click', ()=> setExplodedView(!STATE.explodedView));
+
+// Weather
+const btnDay = document.getElementById('btnDay');
+const btnCloudy = document.getElementById('btnCloudy');
+const btnNight = document.getElementById('btnNight');
+function setWeather(mode){
+  STATE.weather = mode;
+  [btnDay,btnCloudy,btnNight].forEach(b=>b.classList.remove('active'));
+  ({day:btnDay,cloudy:btnCloudy,night:btnNight})[mode].classList.add('active');
+}
+btnDay.addEventListener('click', ()=>setWeather('day'));
+btnCloudy.addEventListener('click', ()=>setWeather('cloudy'));
+btnNight.addEventListener('click', ()=>setWeather('night'));
+
+// Power
+const swAuto = document.getElementById('swAuto');
+const btnForceSolar = document.getElementById('btnForceSolar');
+const btnForceBattery = document.getElementById('btnForceBattery');
+const btnForceAC = document.getElementById('btnForceAC');
+swAuto.addEventListener('click', ()=>{
+  STATE.autoPower = !STATE.autoPower;
+  swAuto.classList.toggle('on', STATE.autoPower);
+  if(STATE.autoPower){
+    // Auto mode is back in charge — clear whichever Force button was active.
+    [btnForceSolar,btnForceBattery,btnForceAC].forEach(b=>b.classList.remove('active'));
+  }
+});
+function setManualSource(src, btn){
+  // Forcing a source only makes sense in manual mode — switch Auto Power
+  // off automatically so the button click actually takes effect.
+  if(STATE.autoPower){
+    STATE.autoPower = false;
+    swAuto.classList.remove('on');
+  }
+  STATE.manualSource = src;
+  [btnForceSolar,btnForceBattery,btnForceAC].forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(src === 'AC Backup' && !STATE.acAvailable){
+    STATE.acAvailable = true;
+    swAC.classList.add('on');
+  }
+}
+btnForceSolar.addEventListener('click', ()=>setManualSource('Solar', btnForceSolar));
+btnForceBattery.addEventListener('click', ()=>setManualSource('Battery', btnForceBattery));
+btnForceAC.addEventListener('click', ()=>setManualSource('AC Backup', btnForceAC));
+
+const swAC = document.getElementById('swAC');
+swAC.addEventListener('click', ()=>{ STATE.acAvailable=!STATE.acAvailable; swAC.classList.toggle('on', STATE.acAvailable); });
+const swUSB = document.getElementById('swUSB');
+swUSB.addEventListener('click', ()=>{ STATE.usbCharging=!STATE.usbCharging; swUSB.classList.toggle('on', STATE.usbCharging); });
+
+// Target temp slider
+const rangeTarget = document.getElementById('rangeTarget');
+const targetVal = document.getElementById('targetVal');
+rangeTarget.addEventListener('input', ()=>{
+  STATE.targetTemp = parseFloat(rangeTarget.value);
+  targetVal.textContent = STATE.targetTemp+'°C';
+});
+
+/* =========================================================================
+   DEMO MODE
+   ========================================================================= */
+// Each step declares WHICH real 3D parts it's explaining via `focus`.
+// renderDemoStep() uses that same array to (a) pan/zoom the camera to
+// frame those parts, (b) draw a pulsing highlight box around them, and
+// (c) print their real spec strings (pulled straight from each part's
+// own labeled() data) into the caption bar. `phi`/`padding` let a step
+// fine-tune the viewing angle / how tightly the camera frames the parts.
+// `home:true` steps just return to the default whole-unit overview.
+const DEMO_STEPS = [
+  { text:'Welcome to the VENDI-COOL digital twin — a solar-powered cold storage system for farmers.',
+    home:true,
+    action:()=>{ resetSim(false); setWeather('day'); setTransparentView(false); setExplodedView(false); setDoorOpen(false); } },
+
+  { text:'Sunlight hits the 40W solar panel and is regulated by the charge controller before reaching the battery.',
+    focus:[panelMesh, controllerMesh], phi:0.95, padding:2.0,
+    action:()=>{ setTransparentView(false); } },
+
+  { text:'A 12V 12Ah sealed lead-acid battery stores that energy, running cooling through the night.',
+    focus:[battMesh], phi:1.3, padding:2.6,
+    action:()=>{ setTransparentView(true); } },
+
+  { text:'The ESP32 reads the DS18B20 temperature sensor and switches the MOSFET to run the cooling control loop.',
+    focus:[espMesh, mosfetMesh, probe], phi:1.25, padding:2.4,
+    action:()=>{ setTransparentView(true); } },
+
+  { text:'Chamber temperature, target and battery level are always visible on the 0.96" OLED display and status LEDs.',
+    focus:[dispScreen, ...Object.values(ledMeshes)], phi:1.35, padding:3.0,
+    action:()=>{ setTransparentView(false); } },
+
+  { text:'When the chamber warms above target, the Peltier module and its hot/cold-side fans switch on to cool it back down.',
+    focus:[peltier, hotHeatsink, coldHeatsink, hotFan, coldFan], phi:1.15, padding:2.2,
+    action:()=>{ STATE.currentTemp = STATE.targetTemp + 3; setTransparentView(true); } },
+
+  { text:'Opening the door lets in warm ambient air — watch the temperature rise, then recover once closed.',
+    home:true,
+    action:()=>{ setTransparentView(false); setDoorOpen(true); setTimeout(()=>setDoorOpen(false), 2500); } },
+
+  { text:'On a cloudy day, solar output drops sharply — the battery automatically picks up the extra load.',
+    focus:[panelMesh, battMesh], padding:1.7,
+    action:()=>{ setWeather('cloudy'); setTransparentView(true); } },
+
+  { text:'At night, solar output is zero — the battery alone powers the Peltier module through the dark hours.',
+    focus:[battMesh, peltier], padding:1.9,
+    action:()=>{ setWeather('night'); } },
+
+  { text:'If the battery runs low, VENDI-COOL automatically switches over to the AC backup charger.',
+    focus:[acBox, battMesh], phi:1.3, padding:2.0,
+    action:()=>{ STATE.batteryPercent = 18; STATE.acAvailable = true; swAC.classList.add('on'); } },
+
+  { text:'A USB port lets farmers charge a phone directly from the stored solar power.',
+    focus:[phoneBody, usbPort], phi:1.35, padding:3.2,
+    action:()=>{ STATE.usbCharging=true; swUSB.classList.add('on'); setTransparentView(false); } },
+
+  { text:'Exploded view: shell, insulation, cooling system and electronics — all separated for inspection.',
+    home:true, homeRadius:7,
+    action:()=>{ setTransparentView(false); setExplodedView(true); } },
+
+  { text:'X-ray view reveals the insulation layer and internal wiring without any disassembly.',
+    home:true,
+    action:()=>{ setExplodedView(false); setTransparentView(true); } },
+
+  { text:'Clean, cold and portable — VENDI-COOL keeps produce fresh for longer, completely off-grid.',
+    home:true,
+    action:()=>{ setTransparentView(false); setWeather('day'); } },
+
+  { text:'Demo complete. Explore the controls yourself, or restart the demo anytime.',
+    home:true,
+    action:()=>{} }
+];
+
+const captionBar = document.getElementById('captionBar');
+const capStep = document.getElementById('capStep');
+const capText = document.getElementById('capText');
+const capSpec = document.getElementById('capSpec');
+const capHint = document.getElementById('capHint');
+const capDots = document.getElementById('capDots');
+const btnDemo = document.getElementById('btnDemo');
+
+function buildDots(){
+  capDots.innerHTML='';
+  DEMO_STEPS.forEach(()=>{ const s=document.createElement('span'); capDots.appendChild(s); });
+}
+buildDots();
+
+// Manual, click-driven demo mode — NO timers, NO auto-advance.
+// Step index of the step currently being shown while demo is running.
+let demoStepIndex = 0;
+
+function renderDemoStep(i){
+  const step = DEMO_STEPS[i];
+  demoStepIndex = i;
+  capStep.textContent = `STEP ${i+1} / ${DEMO_STEPS.length}`;
+  capText.textContent = step.text;
+  capHint.textContent = 'Click to continue →';
+  [...capDots.children].forEach((d,idx)=>d.classList.toggle('active', idx===i));
+
+  try{ if(step.action) step.action(); }catch(e){}
+
+  // Automatically zoom/focus/highlight whichever real component this
+  // step is explaining, and show its specs in the caption bar.
+  if(step.focus && step.focus.length){
+    focusOnParts(step.focus, { phi: step.phi, padding: step.padding });
+    setHighlight(step.focus);
+    capSpec.textContent = specLine(step.focus);
+  } else {
+    clearHighlight();
+    capSpec.textContent = '';
+    if(step.home) focusHome(step.homeRadius);
+  }
+}
+
+// Advance exactly one step. Triggered by: left click on the 3D area,
+// Space, or Right Arrow. Does nothing automatically / on a timer.
+function nextDemoStep(){
+  if(!STATE.demoRunning) return;
+  const next = demoStepIndex + 1;
+  if(next >= DEMO_STEPS.length){ stopDemo(); return; }
+  renderDemoStep(next);
+}
+
+function startDemo(){
+  STATE.demoRunning = true;
+  captionBar.classList.add('show');
+  btnDemo.textContent = '■ Stop Demo Mode';
+  autoRotate = true;
+  renderDemoStep(0); // Show Step 1 and wait for user input.
+}
+function stopDemo(){
+  STATE.demoRunning = false;
+  captionBar.classList.remove('show');
+  btnDemo.textContent = '▶ Start Demo Mode';
+  autoRotate = false;
+  clearHighlight();
+  capSpec.textContent = '';
+  setTransparentView(false);
+  setExplodedView(false);
+  setDoorOpen(false);
+  focusHome();
+}
+btnDemo.addEventListener('click', ()=> STATE.demoRunning ? stopDemo() : startDemo());
+
+// Keyboard control: Space / Right Arrow = next step, Esc = stop demo.
+window.addEventListener('keydown', e=>{
+  if(!STATE.demoRunning) return;
+  if(e.code === 'Space' || e.code === 'ArrowRight'){
+    e.preventDefault();
+    nextDemoStep();
+  } else if(e.code === 'Escape'){
+    e.preventDefault();
+    stopDemo();
+  }
+});
+
+// Presentation mode
+const btnPresentation = document.getElementById('btnPresentation');
+btnPresentation.addEventListener('click', ()=>{
+  document.body.classList.toggle('presentation');
+  setActive(btnPresentation, document.body.classList.contains('presentation'));
+});
+
+// Reset
+function resetSim(resetView){
+  STATE.currentTemp = CONFIG.temperature.initialC;
+  STATE.targetTemp = CONFIG.temperature.targetC;
+  STATE.batteryPercent = CONFIG.battery.initialPercent;
+  STATE.coolingOn = false; STATE.fansOn = false;
+  STATE.usbCharging = false; swUSB.classList.remove('on');
+  STATE.acAvailable = true; swAC.classList.add('on');
+  STATE.autoPower = true; swAuto.classList.add('on');
+  [btnForceSolar,btnForceBattery,btnForceAC].forEach(b=>b.classList.remove('active'));
+  rangeTarget.value = CONFIG.temperature.targetC;
+  targetVal.textContent = CONFIG.temperature.targetC+'°C';
+  STATE.history = { t:[], temp:[], battery:[], solar:[] };
+  if(resetView!==false){
+    STATE.doorOpen=false; btnDoor.textContent='Open Door'; setActive(btnDoor,false);
+    STATE.internalView=false; setActive(btnInternal,false); backWallMesh.visible=true;
+    STATE.explodedView=false; setActive(btnExploded,false);
+    STATE.transparentView=false; setActive(btnTransparent,false);
+    [M.wall,M.wallAccent,M.door].forEach(m=>{m.transparent=false;m.opacity=1;m.depthWrite=true;});
+    M.insulation.opacity=0;
+    setWeather('day');
+  }
+}
+document.getElementById('btnReset').addEventListener('click', ()=>{ stopDemo(); resetSim(true); });
+
+/* =========================================================================
+   GRAPHS
+   ========================================================================= */
+const gTemp = document.getElementById('graphTemp');
+const gEnergy = document.getElementById('graphEnergy');
+function fitCanvas(c){ c.width = c.clientWidth*devicePixelRatio; c.height = c.clientHeight*devicePixelRatio; }
+function drawLineGraph(canvas, series, colors, minV, maxV){
+  const ctx = canvas.getContext('2d');
+  fitCanvas(canvas);
+  const w=canvas.width, h=canvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle='rgba(255,255,255,0.06)';
+  for(let i=1;i<4;i++){ const y=h*i/4; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  series.forEach((arr,si)=>{
+    if(arr.length<2) return;
+    ctx.beginPath();
+    ctx.strokeStyle = colors[si];
+    ctx.lineWidth = 2*devicePixelRatio;
+    arr.forEach((v,i)=>{
+      const x = (i/(CONFIG.simulation.graphWindow-1))*w;
+      const norm = (v-minV)/(maxV-minV);
+      const y = h - Math.max(0,Math.min(1,norm))*h;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  });
+}
+
+/* =========================================================================
+   SIMULATION LOOP
+   ========================================================================= */
+const statTemp=document.getElementById('statTemp');
+const statTargetEl=document.getElementById('statTarget');
+const statBattery=document.getElementById('statBattery');
+const statSolar=document.getElementById('statSolar');
+const statAC=document.getElementById('statAC');
+const statWeather=document.getElementById('statWeather');
+const statSource=document.getElementById('statSource');
+const badgeCooling=document.getElementById('badgeCooling');
+const badgeFans=document.getElementById('badgeFans');
+const badgeDoor=document.getElementById('badgeDoor');
+const badgeUSB=document.getElementById('badgeUSB');
+
+let graphAccum = 0;
+
+function simulationTick(dt){
+  const wx = CONFIG.weatherModes[STATE.weather];
+
+  // Thermostat (ESP32 control loop)
+  const hys = CONFIG.peltier.hysteresisC;
+  if(STATE.currentTemp > STATE.targetTemp + hys) STATE.coolingOn = true;
+  else if(STATE.currentTemp < STATE.targetTemp - hys) STATE.coolingOn = false;
+
+  // Power balance
+  STATE.solarPowerW = wx.solarFactor * CONFIG.solar.wattPeak;
+  const coolingDrawW = STATE.coolingOn ? CONFIG.peltier.coolingPowerW : 0;
+  const usbDrawW = STATE.usbCharging ? CONFIG.usb.outputW : 0;
+  const totalDrawW = coolingDrawW + usbDrawW + CONFIG.temperature.idleDrawW;
+
+  let source, netBatteryW;
+  STATE.acPowerW = 0;
+
+  if(STATE.autoPower){
+    if(STATE.solarPowerW >= totalDrawW){
+      source = 'Solar';
+      netBatteryW = STATE.solarPowerW - totalDrawW;
+    } else if(STATE.batteryPercent > CONFIG.battery.minPercentForAC){
+      source = 'Battery';
+      netBatteryW = STATE.solarPowerW - totalDrawW;
+    } else if(STATE.acAvailable){
+      source = 'AC Backup';
+      STATE.acPowerW = CONFIG.acCharger.outputW;
+      netBatteryW = (STATE.solarPowerW + STATE.acPowerW) - totalDrawW;
+    } else {
+      source = 'None (Low Battery)';
+      netBatteryW = -totalDrawW*0.3;
+      STATE.coolingOn = false; // safety cutoff
+    }
+  } else {
+    source = STATE.manualSource;
+    if(source==='Solar') netBatteryW = STATE.solarPowerW - totalDrawW;
+    else if(source==='AC Backup'){
+      STATE.acPowerW = STATE.acAvailable ? CONFIG.acCharger.outputW : 0;
+      netBatteryW = (STATE.solarPowerW+STATE.acPowerW) - totalDrawW;
+    }
+    else netBatteryW = STATE.solarPowerW - totalDrawW; // Battery: solar (if any) still contributes
+  }
+  STATE.powerSource = source;
+
+  STATE.batteryPercent += netBatteryW * CONFIG.simulation.batterySimScale * dt;
+  STATE.batteryPercent = Math.max(0, Math.min(100, STATE.batteryPercent));
+
+  STATE.fansOn = STATE.coolingOn;
+
+  // Temperature dynamics
+  if(STATE.coolingOn){
+    STATE.currentTemp += (STATE.targetTemp - STATE.currentTemp) * CONFIG.peltier.coolingRatePerSec * dt;
+  } else {
+    STATE.currentTemp += (CONFIG.temperature.ambientC - STATE.currentTemp) * CONFIG.temperature.ambientLeakRatePerSec * dt;
+  }
+  if(STATE.doorOpen){
+    STATE.currentTemp += CONFIG.temperature.doorOpenRiseRatePerSec * dt;
+  }
+  STATE.currentTemp = Math.max(CONFIG.temperature.minC, Math.min(CONFIG.temperature.maxC, STATE.currentTemp));
+
+  // ---- Dashboard ----
+  statTemp.innerHTML = STATE.currentTemp.toFixed(1)+'<span class="unit">°C</span>';
+  statTargetEl.innerHTML = STATE.targetTemp.toFixed(0)+'<span class="unit">°C</span>';
+  statBattery.innerHTML = STATE.batteryPercent.toFixed(0)+'<span class="unit">%</span>';
+  statSolar.innerHTML = STATE.solarPowerW.toFixed(0)+'<span class="unit">W</span>';
+  statAC.innerHTML = STATE.acPowerW.toFixed(0)+'<span class="unit">W</span>';
+  statWeather.textContent = wx.label;
+  statSource.textContent = source;
+
+  badgeCooling.textContent = STATE.coolingOn ? 'ON' : 'OFF';
+  badgeCooling.className = 'badge ' + (STATE.coolingOn ? 'cool' : '');
+  badgeFans.textContent = STATE.fansOn ? 'ON' : 'OFF';
+  badgeFans.className = 'badge ' + (STATE.fansOn ? 'on' : '');
+  badgeDoor.textContent = STATE.doorOpen ? 'OPEN' : 'CLOSED';
+  badgeDoor.className = 'badge ' + (STATE.doorOpen ? 'warn' : '');
+  badgeUSB.textContent = STATE.usbCharging ? 'ON' : 'OFF';
+  badgeUSB.className = 'badge ' + (STATE.usbCharging ? 'on' : '');
+
+  if(STATE.batteryPercent <= CONFIG.battery.lowBatteryWarnPercent){
+    ledMeshes['LOW BATTERY Indicator'].material = M.ledRedOn;
+  } else {
+    ledMeshes['LOW BATTERY Indicator'].material = M.ledRedOff;
+  }
+  ledMeshes['COOLING Indicator'].material = STATE.coolingOn ? M.ledBlueOn : M.ledBlueOff;
+
+  // ---- Graphs sampling ----
+  graphAccum += dt*1000;
+  if(graphAccum >= CONFIG.simulation.graphSampleMs){
+    graphAccum = 0;
+    STATE.history.temp.push(STATE.currentTemp);
+    STATE.history.battery.push(STATE.batteryPercent);
+    STATE.history.solar.push(STATE.solarPowerW/CONFIG.solar.wattPeak*100);
+    if(STATE.history.temp.length > CONFIG.simulation.graphWindow) STATE.history.temp.shift();
+    if(STATE.history.battery.length > CONFIG.simulation.graphWindow) STATE.history.battery.shift();
+    if(STATE.history.solar.length > CONFIG.simulation.graphWindow) STATE.history.solar.shift();
+    drawLineGraph(gTemp, [STATE.history.temp], ['#57C7D6'], CONFIG.temperature.minC, CONFIG.temperature.maxC);
+    drawLineGraph(gEnergy, [STATE.history.battery, STATE.history.solar], ['#4CA771','#F2B134'], 0, 100);
+  }
+}
+
+/* =========================================================================
+   VISUAL UPDATE (3D scene reacting to STATE)
+   ========================================================================= */
+let doorAngle = 0;
+let explodeLerp = 0;
+
+function applyEnv(){
+  const wx = CONFIG.weatherModes[STATE.weather];
+  scene.background.lerp(new THREE.Color(wx.sky), 0.06);
+  scene.fog.color.lerp(new THREE.Color(wx.sky), 0.06);
+  sunLight.color.lerp(new THREE.Color(wx.sunColor), 0.08);
+  sunLight.intensity += (wx.sunIntensity - sunLight.intensity)*0.06;
+  hemiLight.intensity += (wx.ambient - hemiLight.intensity)*0.06;
+  moonLight.intensity += ((STATE.weather==='night'?0.6:0) - moonLight.intensity)*0.06;
+  starMat.opacity += ((STATE.weather==='night'?0.9:0) - starMat.opacity)*0.05;
+  sunMesh.visible = STATE.weather !== 'night';
+  sunMesh.material.color.lerp(new THREE.Color(wx.sunColor), 0.1);
+}
+
+function applyView(dt){
+  // Door hinge
+  const doorDir = B.doorHingeSide==='left' ? -1 : 1;
+  const targetDoorAngle = STATE.doorOpen ? doorDir*CONFIG.box.doorOpenAngle : 0;
+  doorAngle += (targetDoorAngle - doorAngle)*Math.min(1,dt*4);
+  doorPivot.rotation.y = doorAngle;
+
+  // Exploded lerp
+  const targetExplode = STATE.explodedView ? 1 : 0;
+  explodeLerp += (targetExplode - explodeLerp)*Math.min(1,dt*4);
+  shellGroup.position.lerpVectors(HOME.shell, EXPLODED.shell, explodeLerp);
+  insulationGroup.position.lerpVectors(HOME.insulation, EXPLODED.insulation, explodeLerp);
+  coolingGroup.position.lerpVectors(HOME.cooling, EXPLODED.cooling, explodeLerp);
+  electronicsGroup.position.lerpVectors(HOME.electronics, EXPLODED.electronics, explodeLerp);
+
+  // Peltier + fan visuals
+  peltier.material = STATE.coolingOn ? M.peltierOn : M.peltierOff;
+  if(STATE.fansOn){
+    hotFan.userData.rotor.rotation.z += CONFIG.fans.spinSpeedRadPerSec*dt;
+    coldFan.userData.rotor.rotation.z -= CONFIG.fans.spinSpeedRadPerSec*dt;
+  }
+  const oledPowered = STATE.powerSource !== 'None (Low Battery)';
+  dispScreen.material = oledPowered ? M.oledOn : M.oledOff;
+  if(oledPowered) drawOled();
+
+  // Phone charging glow
+  phoneScreen.material = STATE.usbCharging ? M.phoneScreenOn : M.phoneScreenOff;
+
+  if(autoRotate){ targetTheta += dt*0.12; }
+}
+
+function applyFlowsAndAir(dt){
+  if(!flows.solarToController) buildFlows();
+  const wx = CONFIG.weatherModes[STATE.weather];
+  flows.solarToController.update(dt, STATE.solarPowerW>0.5);
+  flows.controllerToBattery.update(dt, STATE.solarPowerW>0.5);
+  flows.batteryToCooling.update(dt, STATE.coolingOn);
+  flows.acToBattery.update(dt, STATE.acPowerW>0.5);
+  flows.batteryToUSB.update(dt, STATE.usbCharging);
+
+  coldAir.update(dt, STATE.coolingOn && STATE.fansOn);
+  hotAir.update(dt, STATE.coolingOn && STATE.fansOn);
+}
+
+/* =========================================================================
+   MAIN LOOP
+   ========================================================================= */
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.1, clock.getDelta());
+  simulationTick(dt);
+  applyEnv();
+  applyView(dt);
+  applyFlowsAndAir(dt);
+  updateHighlight(dt);
+  updateCamera();
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* =========================================================================
+   INIT
+   ========================================================================= */
+M.insulation.transparent = true; M.insulation.opacity = 0;
+targetTheta = theta; targetPhi = phi;
+buildFlows();
+setTimeout(()=>{ document.getElementById('loading').style.display='none'; }, 350);
+animate();
+</script>
+</body>
+</html>

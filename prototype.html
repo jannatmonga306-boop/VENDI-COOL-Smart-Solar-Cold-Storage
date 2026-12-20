@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VENDI-COOL Smart Solar Cold Storage Simulator</title>
+<!-- PubNub Real-time Cloud SDK -->
+<script src="https://cdn.pubnub.com/sdk/javascript/pubnub.4.29.9.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:Arial,Helvetica,sans-serif;background:#06111d;color:#eaf5ff;min-height:100vh;}
+header{min-height:72px;padding:12px 24px;display:flex;justify-content:space-between;align-items:center;background:#0a1726;border-bottom:1px solid #23425e;}
+.logo{font-size:25px;font-weight:900;letter-spacing:1px;}
+.logo span{color:#39d98a;}
+.subtitle{color:#8da8bf;font-size:12px;margin-top:4px;}
+.status{display:flex;align-items:center;gap:8px;font-size:12px;color:#9bb2c7;}
+.statusDot{width:10px;height:10px;border-radius:50%;background:#777;}
+.statusDot.on{background:#39d98a;box-shadow:0 0 15px #39d98a;}
+.syncBadge{background:#155c44;color:#39d98a;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:bold;margin-left:10px;}
+.syncBadge.demo{background:#854d0e;color:#facc15;}
+.wrapper{width:96%;max-width:1500px;margin:auto;padding:18px 0 35px;}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px;}
+button{background:#102238;border:1px solid #31516d;color:#e8f4ff;padding:10px 14px;border-radius:8px;font-weight:700;cursor:pointer;transition:.2s;}
+button:hover{transform:translateY(-1px);background:#17334f;}
+button.active{background:#155c44;border-color:#39d98a;}
+button.demoBtn{border-color:#eab308;color:#fef08a;}
+button.demoBtn.active{background:#854d0e;border-color:#facc15;}
+button.danger{border-color:#9d4444;}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:15px;}
+.simulation{background:#081522;border:1px solid #1d3c58;border-radius:14px;overflow:hidden;}
+canvas{width:100%;height:700px;display:block;touch-action:none;}
+.side{display:flex;flex-direction:column;gap:12px;}
+.panel{background:#0a1929;border:1px solid #1d3c58;border-radius:12px;padding:15px;}
+.panel h3{color:#b9d6ed;font-size:14px;margin-bottom:12px;}
+.readings{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.reading{background:#07131f;border:1px solid #18334b;border-radius:8px;padding:10px;}
+.reading small{display:block;color:#7894ab;margin-bottom:5px;}
+.reading strong{font-size:19px;}
+.green{color:#39d98a;}
+.yellow{color:#ffd45c;}
+.cyan{color:#55d8ff;}
+.red{color:#ff7373;}
+.componentList{display:flex;flex-direction:column;gap:7px;}
+.component{padding:9px;border-radius:8px;background:#07131f;border:1px solid #18334b;display:flex;justify-content:space-between;cursor:pointer;}
+.component:hover{border-color:#39d98a;}
+.component span:last-child{color:#7894ab;font-size:11px;}
+.rangeBox{margin-top:13px;}
+.rangeBox label{display:flex;justify-content:space-between;font-size:12px;color:#91a9bf;margin-bottom:7px;}
+input[type=range]{width:100%;accent-color:#39d98a;}
+.message{min-height:55px;font-size:13px;line-height:1.6;color:#9bb2c7;}
+#lowBatteryAlert{display:none;margin-top:10px;padding:12px;border:1px solid #ff7373;background:#2a1116;color:#ff9b9b;border-radius:8px;font-size:12px;line-height:1.5;font-weight:800;animation:lowBatteryPulse 1s infinite;}
+#lowBatteryAlert.show{display:block;}
+@keyframes lowBatteryPulse{50%{opacity:.55;}}
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.75);z-index:100;padding:20px;}
+.modal.show{display:flex;}
+.modalBox{width:min(500px,100%);background:#0c1c2e;border:1px solid #31516d;border-radius:15px;padding:22px;}
+.close{float:right;font-size:24px;cursor:pointer;}
+.modalBox p{color:#9bb2c7;line-height:1.7;margin-top:10px;}
+.modalStats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px;}
+.modalStat{background:#07131f;border-radius:8px;padding:10px;}
+.modalStat small{display:block;color:#7894ab;}
+@media(max-width:1050px){.main{grid-template-columns:1fr;}}
+@media(max-width:700px){header{flex-direction:column;align-items:flex-start;gap:10px;}canvas{height:600px;}}
+</style>
+</head>
+<body>
+
+<header>
+    <div>
+        <div class="logo"><span>VENDI</span>-COOL <span id="syncBadge" class="syncBadge">CLOUD SYNCED</span></div>
+        <div class="subtitle">Solar Smart Cold Storage • 2D Digital Twin Hardware Simulator</div>
+    </div>
+    <div class="status">
+        <div id="statusDot" class="statusDot"></div>
+        <span id="headerStatus">SIMULATION STOPPED</span>
+    </div>
+</header>
+
+<div class="wrapper">
+    <div class="toolbar">
+        <button id="startBtn">▶ START</button>
+        <button id="solarBtn">☀ SOLAR</button>
+        <button id="cloudBtn">☁ CLOUDS</button>
+        <button id="nightBtn">🌙 NIGHT</button>
+        <button id="acBtn">🔌 AC BACKUP</button>
+        <button id="coolBtn">❄ COOLING</button>
+        <button id="phoneBtn">📱 PHONE CHARGING</button>
+        <button id="autoBtn">🤖 AUTO POWER</button>
+        <button id="demoBtn" class="demoBtn">🎬 DEMO MODE</button>
+        <button id="resetBtn" class="danger">↻ RESET</button>
+    </div>
+
+    <div class="main">
+        <section class="simulation">
+            <canvas id="simCanvas"></canvas>
+        </section>
+
+        <aside class="side">
+            <div class="panel">
+                <h3>LIVE SYSTEM DATA</h3>
+                <div class="readings">
+                    <div class="reading"><small>Temperature</small><strong id="tempValue" class="cyan">18.0°C</strong></div>
+                    <div class="reading"><small>Battery</small><strong id="batteryValue" class="green">80%</strong></div>
+                    <div class="reading"><small>Solar Power</small><strong id="solarValue" class="yellow">0 W</strong></div>
+                    <div class="reading"><small>AC Power</small><strong id="acValue">OFF</strong></div>
+                    <div class="reading"><small>Weather</small><strong id="weatherValue">DAY</strong></div>
+                    <div class="reading"><small>Phone</small><strong id="phoneValue">OFF</strong></div>
+                </div>
+                <div class="rangeBox">
+                    <label><span>Target Temperature</span><span id="targetValue">10°C</span></label>
+                    <input type="range" min="5" max="18" value="10" id="targetSlider">
+                </div>
+                <div id="lowBatteryAlert">⚠️ LOW BATTERY (&lt;15%): Battery is critically low! Please turn on AC BACKUP or connect solar power.</div>
+            </div>
+
+            <div class="panel">
+                <h3>POWER STATUS</h3>
+                <div id="powerMessage" class="message">Press START to begin the simulation.</div>
+            </div>
+
+            <div class="panel">
+                <h3>COMPONENTS</h3>
+                <div class="componentList">
+                    <div class="component" data-component="solar"><span>☀️ Solar Panel</span><span>40 W</span></div>
+                    <div class="component" data-component="controller"><span>⚡ Charge Controller</span><span>12 V</span></div>
+                    <div class="component" data-component="battery"><span>🔋 Battery</span><span>12V / 12Ah</span></div>
+                    <div class="component" data-component="peltier"><span>❄️ Peltier Cooler</span><span>30 W</span></div>
+                    <div class="component" data-component="fan"><span>🌀 Cooling Fan</span><span>12 V</span></div>
+                    <div class="component" data-component="esp32"><span>🧠 ESP32</span><span>Control</span></div>
+                    <div class="component" data-component="sensor"><span>🌡️ DS18B20</span><span>Sensor</span></div>
+                    <div class="component" data-component="usb"><span>📱 USB Charger</span><span>5 V</span></div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<div class="modal" id="modal">
+    <div class="modalBox">
+        <span class="close" id="closeModal">×</span>
+        <h2 id="modalTitle">Component</h2>
+        <p id="modalDescription"></p>
+        <div class="modalStats" id="modalStats"></div>
+    </div>
+</div>
+
+<script>
+/* Canvas Setup */
+const canvas = document.getElementById("simCanvas");
+const ctx = canvas.getContext("2d");
+let W = 1000, H = 700;
+
+function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = rect.width * ratio;
+    canvas.height = rect.height * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    W = rect.width; H = rect.height;
+    draw();
+}
+window.addEventListener("resize", resizeCanvas);
+
+/* Simulation State */
+let running = false;
+let solarOn = false, cloudMode = false, nightMode = false, acOn = false, coolingOn = false, phoneCharging = false, autoMode = false;
+let temperature = 18, battery = 80, targetTemperature = 10, solarPower = 0;
+let demoMode = false; // Demo Mode flag (App Sync OFF)
+let particles = [], lastTime = 0;
+
+/* CLOUD SYNC ENGINE (PUBNUB MULTI-LAPTOP) */
+const pubnub = new PubNub({
+  publishKey: 'demo',
+  subscribeKey: 'demo',
+  uuid: 'proto-client-' + Math.random().toString(36).substring(2, 9)
+});
+
+const CHANNEL_NAME = 'vendicool_cloud_sync_sih_2026';
+
+pubnub.subscribe({ channels: [CHANNEL_NAME] });
+pubnub.addListener({
+  message: function(event) {
+    handleSyncMessage(event.message);
+  }
+});
+
+function broadcastState() {
+    if (demoMode) return;
+
+    const payload = {
+        sender: 'prototype', timestamp: Date.now(),
+        state: { running, solarOn, cloudMode, nightMode, acOn, coolingOn, phoneCharging, autoMode, temperature, battery, targetTemperature, solarPower }
+    };
+    pubnub.publish({ channel: CHANNEL_NAME, message: payload }, function(status, response) {});
+}
+
+function handleSyncMessage(msg) {
+    if(!msg || msg.sender === 'prototype' || !msg.state) return;
+    if (demoMode) return;
+
+    const s = msg.state;
+    if(typeof s.targetTemperature === 'number') {
+        targetTemperature = s.targetTemperature;
+        document.getElementById("targetSlider").value = targetTemperature;
+        document.getElementById("targetValue").textContent = targetTemperature + "°C";
+    }
+    if(typeof s.coolingOn === 'boolean') { 
+        coolingOn = s.coolingOn; 
+        coolBtn.classList.toggle("active", coolingOn); 
+    }
+    if(typeof s.phoneCharging === 'boolean') { 
+        phoneCharging = s.phoneCharging; 
+        phoneBtn.classList.toggle("active", phoneCharging); 
+    }
+    if(typeof s.acOn === 'boolean') { 
+        acOn = s.acOn; 
+        acBtn.classList.toggle("active", acOn); 
+    }
+    if(typeof s.solarOn === 'boolean') {
+        solarOn = s.solarOn; cloudMode = !!s.cloudMode; nightMode = !!s.nightMode;
+        solarBtn.classList.toggle("active", solarOn && !cloudMode && !nightMode);
+        cloudBtn.classList.toggle("active", cloudMode);
+        nightBtn.classList.toggle("active", nightMode);
+    }
+    updateUI();
+}
+
+const components = {
+    solar:{x:.08,y:.16,w:150,h:90}, controller:{x:.30,y:.16,w:150,h:70}, battery:{x:.53,y:.16,w:150,h:75},
+    storage:{x:.40,y:.40,w:250,h:155}, peltier:{x:.75,y:.38,w:135,h:65}, fan:{x:.76,y:.55,w:110,h:85},
+    esp32:{x:.17,y:.68,w:145,h:70}, sensor:{x:.42,y:.72,w:125,h:60}, usb:{x:.67,y:.75,w:135,h:65}
+};
+
+/* Controls */
+const startBtn = document.getElementById("startBtn");
+const solarBtn = document.getElementById("solarBtn");
+const cloudBtn = document.getElementById("cloudBtn");
+const nightBtn = document.getElementById("nightBtn");
+const acBtn = document.getElementById("acBtn");
+const coolBtn = document.getElementById("coolBtn");
+const phoneBtn = document.getElementById("phoneBtn");
+const autoBtn = document.getElementById("autoBtn");
+const demoBtn = document.getElementById("demoBtn");
+const resetBtn = document.getElementById("resetBtn");
+
+startBtn.onclick = ()=>{
+    running = !running;
+    if(running){
+        startBtn.textContent = "⏸ PAUSE";
+        document.getElementById("statusDot").classList.add("on");
+        document.getElementById("headerStatus").textContent = "SYSTEM POWER ON";
+        coolingOn = true; coolBtn.classList.add("active");
+        solarOn = false; solarPower = 0; solarBtn.classList.remove("active");
+        powerMessage("⏻ POWER ON: Cooling started automatically using BATTERY energy.");
+    }else{
+        startBtn.textContent = "▶ START";
+        document.getElementById("statusDot").classList.remove("on");
+        document.getElementById("headerStatus").textContent = "SYSTEM PAUSED";
+        coolingOn = false; coolBtn.classList.remove("active");
+        powerMessage("System paused.");
+    }
+    updateUI(); broadcastState();
+};
+
+/* DEMO MODE TOGGLE */
+demoBtn.onclick = ()=>{
+    demoMode = !demoMode;
+    demoBtn.classList.toggle("active", demoMode);
+    const badge = document.getElementById("syncBadge");
+    if (demoMode) {
+        badge.textContent = "DEMO MODE (SYNC OFF)";
+        badge.className = "syncBadge demo";
+        powerMessage("🎬 DEMO MODE: Prototype simulation is running locally. Changes will NOT affect the mobile app.");
+    } else {
+        badge.textContent = "CLOUD SYNCED";
+        badge.className = "syncBadge";
+        powerMessage("CLOUD SYNCED: Reconnected to mobile app over cloud relay.");
+        broadcastState();
+    }
+};
+
+solarBtn.onclick = ()=>{
+    solarOn = true; cloudMode = false; nightMode = false;
+    solarBtn.classList.add("active"); cloudBtn.classList.remove("active"); nightBtn.classList.remove("active");
+    powerMessage("☀ SUN selected: Solar panel is ON."); updateUI(); broadcastState();
+};
+
+cloudBtn.onclick = ()=>{
+    cloudMode = true; nightMode = false; solarOn = false; solarPower = 0;
+    cloudBtn.classList.add("active"); nightBtn.classList.remove("active"); solarBtn.classList.remove("active");
+    powerMessage("☁ CLOUDS selected: Solar panel OFF."); updateUI(); broadcastState();
+};
+
+nightBtn.onclick = ()=>{
+    nightMode = true; cloudMode = false; solarOn = false; solarPower = 0;
+    nightBtn.classList.add("active"); cloudBtn.classList.remove("active"); solarBtn.classList.remove("active");
+    powerMessage("🌙 NIGHT selected: Solar panel OFF."); updateUI(); broadcastState();
+};
+
+acBtn.onclick = ()=>{
+    acOn = !acOn; acBtn.classList.toggle("active", acOn);
+    powerMessage(acOn ? "🔌 AC backup connected." : "AC backup disconnected."); updateUI(); broadcastState();
+};
+
+coolBtn.onclick = ()=>{
+    coolingOn = !coolingOn; coolBtn.classList.toggle("active", coolingOn);
+    powerMessage(coolingOn ? "❄ Peltier cooling activated." : "Cooling stopped."); updateUI(); broadcastState();
+};
+
+phoneBtn.onclick = ()=>{
+    phoneCharging = !phoneCharging; phoneBtn.classList.toggle("active", phoneCharging);
+    powerMessage(phoneCharging ? "📱 Phone connected to USB output." : "Phone charger disconnected."); updateUI(); broadcastState();
+};
+
+autoBtn.onclick = ()=>{
+    autoMode = !autoMode; autoBtn.classList.toggle("active", autoMode);
+    powerMessage(autoMode ? "🤖 AUTO POWER enabled." : "Automatic power disabled."); updateUI(); broadcastState();
+};
+
+document.getElementById("targetSlider").oninput = function(){
+    targetTemperature = Number(this.value);
+    document.getElementById("targetValue").textContent = targetTemperature + "°C";
+    updateUI(); broadcastState();
+};
+
+function powerMessage(txt){ document.getElementById("powerMessage").textContent = txt; }
+
+resetBtn.onclick = ()=>{
+    running = false; solarOn = false; cloudMode = false; nightMode = false; acOn = false; coolingOn = false; phoneCharging = false; autoMode = false; demoMode = false;
+    temperature = 18; battery = 80; solarPower = 0;
+    [solarBtn, cloudBtn, nightBtn, acBtn, coolBtn, phoneBtn, autoBtn, demoBtn].forEach(b=>b.classList.remove("active"));
+    startBtn.textContent = "▶ START";
+    document.getElementById("statusDot").classList.remove("on");
+    document.getElementById("headerStatus").textContent = "SIMULATION STOPPED";
+    document.getElementById("syncBadge").textContent = "CLOUD SYNCED";
+    document.getElementById("syncBadge").className = "syncBadge";
+    powerMessage("Simulation reset.");
+    const alert = document.getElementById("lowBatteryAlert"); if(alert) alert.classList.remove("show");
+    updateUI(); broadcastState();
+};
+
+function calculateSolarPower(){ return (!solarOn || cloudMode || nightMode) ? 0 : 40; }
+
+function updateSimulation(dt){
+    if(!running) return;
+    solarPower = calculateSolarPower();
+
+    if(temperature > targetTemperature && battery > 10){
+        coolingOn = true; coolBtn.classList.add("active");
+    }
+
+    if(solarPower > 0) battery += solarPower * 0.00045 * dt;
+    if(acOn) battery += 0.00075 * dt;
+    
+    if(coolingOn && temperature > targetTemperature){ 
+        battery -= 0.00038 * dt; temperature -= 0.00075 * dt; 
+    } else if(!coolingOn && temperature < 28){ 
+        temperature += 0.00012 * dt; 
+    }
+
+    if(phoneCharging) battery -= 0.00018 * dt;
+
+    const alert = document.getElementById("lowBatteryAlert");
+    if(battery <= 15){
+        if(alert) alert.classList.add("show");
+        if(battery <= 10){
+            battery = 10; coolingOn = false; phoneCharging = false;
+            coolBtn.classList.remove("active"); phoneBtn.classList.remove("active");
+            powerMessage("⚠️ CRITICAL BATTERY: Battery level is 10% or below. Connect AC BACKUP.");
+        }
+    } else if(alert) alert.classList.remove("show");
+
+    battery = Math.max(0, Math.min(100, battery));
+    temperature = Math.max(4, Math.min(35, temperature));
+
+    if(solarPower > 0){ createParticles("solar", "controller", 2); createParticles("controller", "battery", 2); }
+    if(acOn) createParticles("ac", "battery", 1);
+    if(coolingOn) createParticles("battery", "peltier", 2);
+    if(phoneCharging) createParticles("battery", "usb", 1);
+
+    updateParticles(); updateUI(); broadcastState();
+}
+
+function getPoint(name){
+    if(name === "ac") return {x:W*.90, y:H*.88};
+    const c = components[name]; return {x:c.x*W+c.w/2, y:c.y*H+c.h/2};
+}
+
+function createParticles(from,to,count){
+    const a = getPoint(from), b = getPoint(to);
+    for(let i=0;i<count;i++){
+        particles.push({x:a.x, y:a.y, tx:b.x, ty:b.y, progress:Math.random(), speed:.006+Math.random()*.008});
+    }
+}
+
+function updateParticles(){
+    particles.forEach(p=>p.progress += p.speed);
+    particles = particles.filter(p=>p.progress < 1);
+}
+
+function updateUI(){
+    document.getElementById("tempValue").textContent = temperature.toFixed(1)+"°C";
+    document.getElementById("batteryValue").textContent = Math.round(battery)+"%";
+    document.getElementById("solarValue").textContent = solarPower+" W";
+    document.getElementById("acValue").textContent = acOn ? "ON" : "OFF";
+    document.getElementById("weatherValue").textContent = nightMode ? "NIGHT" : cloudMode ? "CLOUDY" : "SUNNY";
+    document.getElementById("phoneValue").textContent = phoneCharging ? "CHARGING" : "OFF";
+    document.getElementById("batteryValue").className = battery < 20 ? "red" : "green";
+}
+
+/* Canvas Drawing */
+function draw(){
+    ctx.clearRect(0,0,W,H);
+    drawBackground(); drawWeather(); drawGrid(); drawConnections(); drawParticles();
+    drawSolar(); drawController(); drawBattery(); drawStorage(); drawPeltier(); drawFan(); drawESP32(); drawSensor(); drawUSB(); drawAC(); drawInstruction();
+}
+
+function drawBackground(){
+    const g = ctx.createLinearGradient(0,0,0,H);
+    if(nightMode){ g.addColorStop(0,"#030914"); g.addColorStop(1,"#07101d"); }
+    else{ g.addColorStop(0,"#091b2a"); g.addColorStop(1,"#06131f"); }
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+}
+
+function drawWeather(){
+    if(nightMode){
+        ctx.beginPath(); ctx.arc(W-90,75,32,0,Math.PI*2); ctx.fillStyle="#f4edc2"; ctx.fill();
+        text("NIGHT",W-90,125,12,"#aabbd0");
+        for(let i=0;i<35;i++){ ctx.beginPath(); ctx.arc((i*83)%W,25+((i*47)%180),1.5,0,Math.PI*2); ctx.fillStyle="#d9e9ff"; ctx.fill(); }
+    }else{
+        ctx.beginPath(); ctx.arc(W-90,70,35,0,Math.PI*2); ctx.fillStyle = "#ffd45c"; ctx.shadowBlur = 25; ctx.shadowColor = "#ffd45c"; ctx.fill(); ctx.shadowBlur = 0;
+        if(cloudMode){ drawCloud(W-210,65); drawCloud(W-300,110); text("CLOUDY",W-120,135,12,"#a9b9c7"); }
+        else { text("SUNNY DAY",W-110,130,12,"#ffd45c"); }
+    }
+}
+
+function drawCloud(x,y){
+    ctx.fillStyle="#8798a7"; ctx.beginPath();
+    ctx.arc(x,y,22,0,Math.PI*2); ctx.arc(x+25,y-10,28,0,Math.PI*2); ctx.arc(x+55,y,22,0,Math.PI*2); ctx.fill();
+}
+
+function drawGrid(){
+    ctx.strokeStyle = "rgba(70,120,150,.07)"; ctx.lineWidth=1;
+    for(let x=0;x<W;x+=30){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for(let y=0;y<H;y+=30){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+}
+
+function connection(a,b,active,color){
+    const x1 = a.x*W+a.w/2, y1 = a.y*H+a.h/2, x2 = b.x*W+b.w/2, y2 = b.y*H+b.h/2;
+    ctx.save(); ctx.strokeStyle = active ? color : "rgba(80,110,130,.25)";
+    ctx.lineWidth = active ? 3 : 1.5; ctx.setLineDash(active ? [8,8] : [4,8]);
+    if(active) ctx.lineDashOffset = -performance.now()/50;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.restore();
+}
+
+function drawConnections(){
+    connection(components.solar, components.controller, solarPower>0, "#ffd45c");
+    connection(components.controller, components.battery, solarPower>0, "#ffd45c");
+    connection(components.battery, components.peltier, coolingOn, "#55d8ff");
+    connection(components.peltier, components.storage, coolingOn, "#55d8ff");
+    connection(components.sensor, components.esp32, true, "#a995ff");
+    connection(components.esp32, components.peltier, autoMode, "#a995ff");
+    connection(components.battery, components.usb, phoneCharging, "#39d98a");
+}
+
+function drawParticles(){
+    particles.forEach(p=>{
+        const x = p.x+(p.tx-p.x)*p.progress, y = p.y+(p.ty-p.y)*p.progress;
+        ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fillStyle="#ffffff"; ctx.shadowBlur=15; ctx.shadowColor="#ffffff"; ctx.fill(); ctx.shadowBlur=0;
+    });
+}
+
+function box(x,y,w,h,fill="#102238",stroke="#31516d"){
+    ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.roundRect(x,y,w,h,10); ctx.fill(); ctx.stroke();
+}
+
+function text(value,x,y,size=14,color="#eaf4ff",align="center"){
+    ctx.font = `700 ${size}px Arial`; ctx.fillStyle=color; ctx.textAlign=align; ctx.textBaseline="middle"; ctx.fillText(value,x,y);
+}
+
+function drawSolar(){
+    const c = components.solar, x=c.x*W, y=c.y*H;
+    ctx.save(); ctx.translate(x,y); ctx.fillStyle="#142f46"; ctx.strokeStyle = solarPower>0 ? "#ffd45c" : "#45647d"; ctx.lineWidth=3;
+    ctx.shadowBlur = solarPower>0 ? 20 : 0; ctx.shadowColor="#ffd45c";
+    ctx.beginPath(); ctx.moveTo(10,15); ctx.lineTo(c.w-15,15); ctx.lineTo(c.w-35,c.h-12); ctx.lineTo(30,c.h-12); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur=0;
+    ctx.strokeStyle="#4b718c"; ctx.lineWidth=1;
+    for(let i=1;i<5;i++){ ctx.beginPath(); ctx.moveTo(15+i*27,18); ctx.lineTo(15+i*27-13,c.h-15); ctx.stroke(); }
+    for(let i=1;i<3;i++){ ctx.beginPath(); ctx.moveTo(12,18+i*20); ctx.lineTo(c.w-22,18+i*20); ctx.stroke(); }
+    ctx.restore();
+    text("☀ SOLAR PANEL", x+c.w/2, y+c.h+17, 13, solarPower>0 ? "#ffd45c" : "#829db4");
+}
+
+function drawController(){
+    const c = components.controller, x=c.x*W, y=c.y*H;
+    box(x,y,c.w,c.h,"#102238", solarPower>0 ? "#ffd45c" : "#31516d");
+    text("⚡", x+27, y+27, 22, "#ffd45c"); text("CHARGE", x+92, y+25, 12); text("CONTROLLER", x+92, y+46, 11);
+}
+
+function drawBattery(){
+    const c = components.battery, x=c.x*W, y=c.y*H, border = battery<20 ? "#ff7373" : "#39d98a";
+    box(x,y,c.w,c.h,"#102238", border);
+    text("🔋", x+27, y+29, 22); text(Math.round(battery)+"%", x+95, y+25, 15, border); text("12 V / 12 Ah", x+95, y+45, 10, "#8ba5bb");
+    ctx.fillStyle="#06121d"; ctx.fillRect(x+15, y+57, 120, 7);
+    ctx.fillStyle=border; ctx.fillRect(x+15, y+57, 120*battery/100, 7);
+}
+
+function drawStorage(){
+    const c = components.storage, x=c.x*W, y=c.y*H;
+    box(x,y,c.w,c.h,"#0b2534", coolingOn ? "#55d8ff" : "#31516d");
+    ctx.fillStyle="#061721"; ctx.fillRect(x+10, y+32, c.w-20, c.h-42);
+    text("VENDI-COOL STORAGE", x+c.w/2, y+15, 12, "#a9c9df");
+    text(temperature.toFixed(1)+"°C", x+c.w/2, y+65, 29, "#55d8ff");
+    text(coolingOn ? "❄ COOLING ACTIVE" : "STANDBY", x+c.w/2, y+95, 11, coolingOn ? "#55d8ff" : "#829db4");
+    text("🥬", x+45, y+125, 24); text("🥛", x+90, y+125, 24); text("🍅", x+135, y+125, 24); text("🥕", x+180, y+125, 24);
+    if(coolingOn){
+        for(let i=0;i<10;i++){
+            ctx.beginPath(); ctx.arc(x+20+((i*31)%205), y+42+((i*17)%70), 2, 0, Math.PI*2);
+            ctx.fillStyle = "rgba(85,216,255,.8)"; ctx.fill();
+        }
+    }
+}
+
+function drawPeltier(){
+    const c = components.peltier, x=c.x*W, y=c.y*H;
+    box(x,y,c.w,c.h,"#102238", coolingOn ? "#55d8ff" : "#31516d");
+    text("❄", x+28, y+31, 24, "#55d8ff"); text("PELTIER", x+88, y+24, 12);
+    text(coolingOn ? "30 W • ON" : "30 W • OFF", x+88, y+46, 10, coolingOn ? "#55d8ff" : "#829db4");
+}
+
+function drawFan(){
+    const c = components.fan, x=c.x*W, y=c.y*H, cx=x+55, cy=y+34;
+    box(x,y,c.w,c.h,"#102238", coolingOn ? "#55d8ff" : "#31516d");
+    ctx.save(); ctx.translate(cx,cy);
+    if(coolingOn) ctx.rotate(performance.now()/220);
+    ctx.fillStyle="#6d8ca5";
+    for(let i=0;i<4;i++){ ctx.rotate(Math.PI/2); ctx.beginPath(); ctx.ellipse(0,-13,7,19,0,0,Math.PI*2); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(0,0,6,0,Math.PI*2); ctx.fillStyle="#55d8ff"; ctx.fill(); ctx.restore();
+    text("FAN", cx, y+65, 10, "#829db4");
+}
+
+function drawESP32(){
+    const c = components.esp32, x=c.x*W, y=c.y*H;
+    box(x,y,c.w,c.h,"#11251f", autoMode ? "#39d98a" : "#31516d");
+    text("🧠", x+28, y+31, 22); text("ESP32", x+90, y+25, 13, "#39d98a");
+    text(autoMode ? "AUTO POWER" : "MONITORING", x+90, y+46, 10, "#829db4");
+}
+
+function drawSensor(){
+    const c = components.sensor, x=c.x*W, y=c.y*H;
+    box(x,y,c.w,c.h,"#102238", "#9d8dff");
+    text("🌡️", x+28, y+30, 20); text("DS18B20", x+82, y+24, 11, "#c1b8ff");
+    text(temperature.toFixed(1)+"°C", x+82, y+45, 11, "#55d8ff");
+}
+
+function drawUSB(){
+    const c = components.usb, x=c.x*W, y=c.y*H;
+    box(x,y,c.w,c.h,"#102238", phoneCharging ? "#39d98a" : "#31516d");
+    text("📱", x+28, y+30, 22); text("USB OUTPUT", x+88, y+24, 11);
+    text(phoneCharging ? "5 V • CHARGING" : "5 V • READY", x+88, y+46, 10, phoneCharging ? "#39d98a" : "#31516d");
+}
+
+function drawAC(){
+    const x=W*.84, y=H*.86;
+    box(x-55, y-30, 110, 60, "#211b18", acOn ? "#ffb36b" : "#624b3b");
+    text("🔌 AC", x, y-5, 15, "#ffb36b"); text(acOn ? "230V → CHARGER" : "STANDBY", x, y+17, 9, "#9b897d");
+}
+
+function drawInstruction(){ text("CLICK COMPONENTS • DRAG TO MOVE • CHANGE WEATHER", 20, 25, 10, "#617f98", "left"); }
+
+/* Dragging & Modals */
+let dragging=null, offsetX=0, offsetY=0;
+canvas.addEventListener("pointerdown", e=>{
+    const rect = canvas.getBoundingClientRect(), mx = e.clientX-rect.left, my = e.clientY-rect.top;
+    const hit = getComponentAt(mx, my);
+    if(hit){ dragging=hit; const c = components[hit]; offsetX = mx-c.x*W; offsetY = my-c.y*H; canvas.setPointerCapture(e.pointerId); }
+});
+canvas.addEventListener("pointermove", e=>{
+    if(!dragging) return;
+    const rect = canvas.getBoundingClientRect(), mx = e.clientX-rect.left, my = e.clientY-rect.top;
+    const c = components[dragging];
+    c.x = Math.max(.01, Math.min(.95-c.w/W, (mx-offsetX)/W));
+    c.y = Math.max(.04, Math.min(.94-c.h/H, (my-offsetY)/H));
+});
+canvas.addEventListener("pointerup", e=>{
+    if(dragging){ canvas.releasePointerCapture(e.pointerId); showComponent(dragging); dragging=null; }
+});
+canvas.addEventListener("pointercancel", ()=>{ dragging=null; });
+
+function getComponentAt(mx,my){
+    const names=["solar","controller","battery","storage","peltier","fan","esp32","sensor","usb"];
+    for(const name of names){
+        const c = components[name], x = c.x*W, y = c.y*H;
+        if(mx>=x && mx<=x+c.w && my>=y && my<=y+c.h) return name;
+    }
+    return null;
+}
+
+const componentInfo={
+    solar:{title:"☀️ Solar Panel",description:"Provides renewable energy. Supplies 40W in sunny weather.",stats:[["Power",()=>solarPower+" W"],["Status",()=>solarPower>0?"GENERATING":"OFF"]]},
+    controller:{title:"⚡ Charge Controller",description:"Regulates solar charging of the battery.",stats:[["Input",()=>solarPower+" W"],["Voltage","12 V"]]},
+    battery:{title:"🔋 Battery",description:"Stores solar energy for backup power.",stats:[["Voltage","12 V"],["Charge",()=>Math.round(battery)+"%"]]},
+    storage:{title:"📦 Cold Storage Chamber",description:"Insulated chamber for perishable products.",stats:[["Temperature",()=>temperature.toFixed(1)+"°C"],["Target",()=>targetTemperature+"°C"]]},
+    peltier:{title:"❄️ Peltier Cooling",description:"Thermoelectric cooling module.",stats:[["Power","~30 W"],["Status",()=>coolingOn?"ON":"OFF"]]},
+    fan:{title:"🌀 Cooling Fan",description:"Removes heat from Peltier module.",stats:[["Voltage","12 V"],["Status",()=>coolingOn?"RUNNING":"OFF"]]},
+    esp32:{title:"🧠 ESP32",description:"Microcontroller managing system state.",stats:[["Temp",()=>temperature.toFixed(1)+"°C"],["Battery",()=>Math.round(battery)+"%"]]},
+    sensor:{title:"🌡️ DS18B20 Sensor",description:"Measures internal chamber temperature.",stats:[["Temp",()=>temperature.toFixed(1)+"°C"]]},
+    usb:{title:"📱 USB Phone Charger",description:"5V output powered by battery.",stats:[["Status",()=>phoneCharging?"CHARGING":"READY"]]}
+};
+
+function showComponent(key){
+    const data = componentInfo[key]; if(!data) return;
+    document.getElementById("modalTitle").textContent = data.title;
+    document.getElementById("modalDescription").textContent = data.description;
+    const stats = document.getElementById("modalStats"); stats.innerHTML="";
+    data.stats.forEach(item=>{
+        const div = document.createElement("div"); div.className = "modalStat";
+        const val = typeof item[1]==="function"?item[1]():item[1];
+        div.innerHTML = `<small>${item[0]}</small><strong>${val}</strong>`; stats.appendChild(div);
+    });
+    document.getElementById("modal").classList.add("show");
+}
+document.getElementById("closeModal").onclick=()=>{ document.getElementById("modal").classList.remove("show"); };
+document.getElementById("modal").onclick=e=>{ if(e.target.id==="modal") e.currentTarget.classList.remove("show"); };
+document.querySelectorAll(".component").forEach(el=>{ el.onclick=()=>{ showComponent(el.dataset.component); }; });
+
+/* Animation Loop */
+function animate(time){
+    const dt = lastTime ? Math.min(50, time-lastTime) : 16;
+    lastTime=time;
+    updateSimulation(dt); draw();
+    requestAnimationFrame(animate);
+}
+
+resizeCanvas(); updateUI(); requestAnimationFrame(animate);
+</script>
+</body>
+</html>
